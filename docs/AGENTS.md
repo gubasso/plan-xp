@@ -27,6 +27,7 @@ schemas, and the shipped data — is outside this directory; see the repository 
 | What shape does a project create?                         | `reference/plan-zone-layout.md`         |
 | What must pass before a planning change merges?           | `reference/review-checklist.md`         |
 | What does a term mean?                                    | `reference/glossary.md`                 |
+| Has this bug in a tool we depend on been seen before?     | `reference/known-issues/`               |
 | How does the record fit together, and why?                | `explanation/plan-record.md`            |
 | What binds a zone to the project that owns it?            | `explanation/host-integration.md`       |
 | What owns validation, and why is it split?                | `explanation/validation.md`             |

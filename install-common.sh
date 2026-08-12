@@ -22,15 +22,23 @@ plan_xp::version() {
   tr -d '[:space:]' <"$SOURCE_DIR/VERSION"
 }
 
-# Root installs system-wide; a normal user installs under XDG paths. PREFIX
+# Root installs system-wide; a normal user installs under $HOME/.local. PREFIX
 # overrides both, and DESTDIR stages any of them into an empty tree.
+#
+# The user prefix is $HOME/.local, not $XDG_DATA_HOME. XDG_DATA_HOME names a data
+# root that defaults to $HOME/.local/share, so reading it as a prefix puts the
+# command in a bin/ directory nothing adds to PATH as soon as a user exports the
+# variable. $HOME/.local is the prefix the spec's own $HOME/.local/bin implies,
+# and it is what makes the man page discoverable: man-db derives its manpath from
+# PATH by testing ../share/man against each entry, which resolves only when bin/
+# and share/ are siblings under one prefix.
 plan_xp::resolve_paths() {
   DESTDIR="${DESTDIR:-}"
   if [ -z "${PREFIX:-}" ]; then
     if [ "$(id -u)" -eq 0 ]; then
       PREFIX=/usr/local
     else
-      PREFIX="${XDG_DATA_HOME:-$HOME/.local}"
+      PREFIX="$HOME/.local"
     fi
   fi
 

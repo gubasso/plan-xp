@@ -39,11 +39,27 @@ repos:
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
       - id: check-json
+      # The lane files and the shipped hook fragment in share/init/ are ordinary
+      # YAML and are all parsed here. A payload that ships a syntax error is a
+      # payload that breaks the project that copies it, so nothing is exempt.
       - id: check-yaml
-        # The lane files and the pre-commit config are ordinary YAML; the two
-        # jsonc configs are not JSON and are excluded from check-json above by
-        # extension already.
-        exclude: '^share/init/pre-commit-plan-hooks\.yaml$'
+
+  # --- JSONC syntax (the gate check-json cannot be) ---
+  #
+  # check-json rejects comments, so it cannot read a `.jsonc` file, and pre-commit
+  # attaches no type tag to that extension — hence the explicit `files:`. This is
+  # the only gate on the heading-shape configs in share/init/markdownlint/, which
+  # dprint excludes as payload: they are copied verbatim into an adopting project,
+  # so a syntax error in them fails somebody else's repository, not this one.
+  - repo: https://github.com/maresb/check-json5
+    rev: v1.0.1
+    hooks:
+      - id: check-json5
+        files: '\.jsonc$'
+        # Upstream selects on `types_or: [json, json5]`, which ANDs with `files:`
+        # and matches nothing here, because pre-commit tags `.jsonc` as plain
+        # text. Widening the type filter lets the extension above do the work.
+        types_or: [text]
 
   # --- Canonical formatting (autofix) ---
   #
@@ -57,7 +73,10 @@ repos:
         entry: dprint fmt
         language: system
         pass_filenames: false
-        types_or: [markdown, json]
+        # Selection mirrors dprint.json's `includes` by extension rather than by
+        # pre-commit's file types: `.jsonc` carries no type tag, so a types-based
+        # selector never fires on a commit that touches only a jsonc config.
+        files: '\.(md|json|jsonc)$'
 
   # --- Markdown lint (gate, plus the one autofix dprint cannot do) ---
   #
@@ -65,7 +84,7 @@ repos:
   # resolves every relative link against the filesystem, and it is the ONLY gate
   # on a dangling internal link — lychee checks http(s) only and cannot see one.
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.22.1
+    rev: v0.23.2
     hooks:
       - id: markdownlint-cli2
         additional_dependencies: ['markdownlint-rule-relative-links']
@@ -105,31 +124,65 @@ repos:
         entry: '\]\((?!https?://|ftp://|mailto:|tel:|/|#|\.\.?/)[^)/\s:]+\.[A-Za-z0-9]+(?:#[^)]*)?\)'
 
   # --- Spelling and secrets ---
+  #
+  # `language: system` for the same reason as committed below — the upstream
+  # hook is `language: python` over a prebuilt binary wheel that cannot exec on
+  # a Nix host. flake.nix supplies the binary.
   - repo: local
     hooks:
       - id: typos
         name: typos (conservative spell check)
         entry: typos
+        # The args are LOAD-BEARING and must stay explicit. Upstream's hook
+        # defaults to [--write-changes, --force-exclude], so anyone folding this
+        # stanza back onto the upstream repo silently gains auto-fix, and typos'
+        # auto-fix rewrites deliberate identifiers and error strings. Report-only
+        # is the CLI default and is the whole point of the local stanza: no
+        # --write-changes here, ever. Fix real typos by hand; allowlist false
+        # positives in _typos.toml.
+        #
+        # --config names that allowlist as the single source of truth, and
+        # --isolated refuses every implicitly discovered config, so the file
+        # named here is the only one that can affect the result.
+        args: ['--config', '_typos.toml', '--isolated']
         language: system
+        # pass_filenames: false — the allowlist is repo-wide and typos walks the
+        # tree itself, so the hook checks the whole record, not only what staged.
         pass_filenames: false
 
+  # The `ripsecrets` id is `language: rust`, so pre-commit builds the tool with
+  # cargo. This project ships no Rust and the devShell carries no toolchain, so
+  # that id passes only where a cargo happens to be installed. `ripsecrets-system`
+  # takes the binary from PATH, which flake.nix supplies — the same pattern as
+  # typos, committed, and the link check.
   - repo: https://github.com/sirwart/ripsecrets
     rev: v0.1.11
     hooks:
-      - id: ripsecrets
+      - id: ripsecrets-system
 
   # --- .editorconfig conformance ---
+  #
+  # The rev tracks the checker the devShell ships, so the version that gates a
+  # commit is the version that gates the flake check. No `exclude:` for markdown:
+  # .editorconfig sets no indent rule for it, so there is nothing to violate.
   - repo: https://github.com/editorconfig-checker/editorconfig-checker.python
-    rev: 3.2.1
+    rev: 3.11.1
     hooks:
       - id: editorconfig-checker
         alias: ec
 
   # --- Link check (pre-push; network) ---
+  #
+  # `lychee-system` is the id that takes the binary from PATH, which is what the
+  # devShell provides. The plain `lychee` id at this rev is `language: script`
+  # over an installer that downloads a prebuilt binary, and that binary cannot
+  # exec on a Nix host — the same failure mode the system-language hooks above
+  # exist to avoid. The rev still selects the hook definition, so it has to track
+  # the version the devShell ships or the two drift apart unnoticed.
   - repo: https://github.com/lycheeverse/lychee.git
-    rev: lychee-v0.20.1
+    rev: lychee-v0.24.2
     hooks:
-      - id: lychee
+      - id: lychee-system
         stages: [pre-push]
         args: ['--config', 'lychee.toml', '--no-progress', '.']
         pass_filenames: false

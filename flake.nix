@@ -44,9 +44,13 @@
             runHook postBuild
           '';
 
+          # ADR-0017 makes install-common.sh the only place the layout is
+          # written, so the package installs itself the same way a user does
+          # rather than through a second implementation. buildPhase already
+          # rendered man/plan.1, so the installer finds it and records it.
           installPhase = ''
             runHook preInstall
-            make install PREFIX="$out" DESTDIR=
+            PREFIX="$out" DESTDIR= bash ./install.sh
             runHook postInstall
           '';
 
@@ -96,6 +100,11 @@
               pkgs.gawk
               pkgs.findutils
               pkgs.git
+              # The installer renders the man page when a checkout has not built
+              # one, and the suite asserts an install produces it. Without scdoc
+              # here the installer skips the page, warns, and exits 0, so the
+              # check would prove an install this project never ships.
+              pkgs.scdoc
             ];
           } ''
           cp -r ${./.} src
@@ -108,15 +117,20 @@
           check-jsonschema --schemafile share/schema/plan-lane.schema.json \
             share/example/docs/plan/lanes/*.yml docs/plan/lanes/*.yml
           check-jsonschema --schemafile share/schema/plan-config.schema.json \
-            share/example/docs/plan/config.yml docs/plan/config.yml
+            share/example/docs/plan/config.yml share/init/config.yml docs/plan/config.yml
           check-jsonschema --schemafile share/schema/plan-lane.schema.json \
             share/init/lanes/*.yml
 
-          shellcheck bin/plan bin/check-plan lib/*.sh libexec/commands/*.sh
-          shfmt -d -i 2 -ci -bn -s bin lib libexec
+          shellcheck bin/plan bin/check-plan lib/*.sh libexec/commands/*.sh \
+            install.sh uninstall.sh install-common.sh \
+            completions/plan.bash \
+            docs/plan/stories/011-plan-graph/graph-ladder
+          shfmt -d -i 2 -ci -bn -s bin lib libexec \
+            install.sh uninstall.sh install-common.sh completions/plan.bash
 
           bash bin/check-plan share/example/docs/plan
           bash bin/check-plan docs/plan
+          bash bin/check-plan --rank-slots docs/plan
 
           bats test/
 
@@ -127,6 +141,11 @@
           packages = [
             pkgs.just # task runner
             pkgs.pre-commit # per-project git hooks
+            # pre-commit shells out to git for every operation it performs, and
+            # git-cliff reads the commit history directly. Both fail without it,
+            # so the shell names the version it runs rather than inheriting
+            # whatever the caller's environment happens to carry.
+            pkgs.git
             pkgs.dprint # markdown formatter
             pkgs.editorconfig-checker # .editorconfig lint
             # Node for the markdownlint-cli2 pre-commit hook. pre-commit's node
@@ -146,6 +165,17 @@
             # in this list.
             pkgs.typos
             pkgs.committed
+            # The pre-push link check. Its upstream hook definition is already
+            # `language: system`, so the hook contributes no binary of its own
+            # and the pre-push stage is only as real as this entry.
+            pkgs.lychee
+            # The secret scanner. Its upstream `ripsecrets` id is
+            # `language: rust`, which builds the tool with cargo; this project
+            # ships no Rust and carries no toolchain, so the hook is pinned to
+            # the `ripsecrets-system` id and the binary comes from here. Without
+            # this entry the gate resolves off whatever the caller happens to
+            # have installed, which ADR-0016 rules out.
+            pkgs.ripsecrets
 
             # This project ships executables, so every one of them is gated here
             # rather than asserted in prose:
@@ -171,6 +201,15 @@
             # Release wiring: the changelog is generated from conventional
             # commits rather than hand-maintained.
             pkgs.git-cliff
+
+            # The environment loader itself. direnv cannot bootstrap the shell
+            # it loads — something outside this flake has to run it for `cd` to
+            # enter the devShell at all — so these two are here for the uses
+            # that come after that: `direnv exec .` as the non-interactive
+            # wrapper, and a nix-direnv whose version is pinned with everything
+            # else rather than taken from the host.
+            pkgs.direnv
+            pkgs.nix-direnv
           ];
 
           shellHook = ''

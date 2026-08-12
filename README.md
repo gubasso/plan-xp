@@ -28,8 +28,9 @@ nix profile install github:gubasso/plan-xp      # install with Nix
 ./install.sh                                    # install without Nix
 ```
 
-`./install.sh` installs system-wide as root and under `${XDG_DATA_HOME:-$HOME/.local}`
-otherwise; `PREFIX` overrides both. It writes a manifest, and `./uninstall.sh`
+`./install.sh` installs system-wide as root and under `$HOME/.local` otherwise;
+`PREFIX` overrides both, and `DESTDIR` stages either into an empty tree, which is
+the path a packaging recipe takes. It writes a manifest, and `./uninstall.sh`
 removes exactly what the manifest names.
 
 ## What this build ships
@@ -66,6 +67,18 @@ check-plan --rank-fix docs/plan    # the one mode that writes
 
 [`share/example/`](./share/example/) is a worked project you can run the linter
 against directly.
+
+## Development
+
+```bash
+just            # list the recipes
+just check      # format, lint, and run every gate CI runs
+```
+
+Every recipe runs inside the pinned Nix devShell, so a local run and a CI run
+use the same toolchain; `.envrc` carries `use flake`, and `direnv allow` enters
+that shell on `cd`. [`AGENTS.md`](./AGENTS.md) states the rules a change has to
+meet.
 
 ## License
 

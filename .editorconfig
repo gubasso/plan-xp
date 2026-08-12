@@ -1,6 +1,8 @@
 # EditorConfig for a bash CLI project that ships its own documentation.
-# Markdown formatting is owned by dprint + markdownlint, and editorconfig-checker
-# excludes *.md, so no markdown indent block is set here.
+# dprint and markdownlint own markdown formatting, so no markdown indent block is
+# set here. editorconfig-checker reads every *.md file, and setting no indent
+# rule for them is what keeps it out of fenced blocks, where its left-padding
+# count cannot tell embedded code from prose.
 root = true
 
 [*]
@@ -13,8 +15,12 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-[Makefile]
-indent_style = tab
+# just tolerates spaces or tabs but requires one recipe to pick one and hold it,
+# and a mixed recipe fails at parse time rather than at the line that mixed. The
+# whole task surface lives here, so the rule is worth stating.
+[justfile]
+indent_style = space
+indent_size = 4
 
 # shfmt owns shell indentation entirely, at `-i 2 -ci -bn -s`, and it is wired as
 # its own hook. indent_size is deliberately NOT set here: editorconfig-checker
@@ -22,7 +28,7 @@ indent_style = tab
 # inside an embedded awk program and inside a heredoc, and reports correct
 # alignment as a violation. Two tools owning one rule means the stricter and
 # dumber one wins, so only shfmt owns it. This mirrors the markdown split, where
-# dprint owns formatting and *.md is excluded from this checker.
+# dprint owns formatting and no indent rule is set for *.md.
 [*.{sh,bash,bats}]
 indent_style = space
 
@@ -33,3 +39,9 @@ indent_style = space
 [*.md]
 trim_trailing_whitespace = false
 max_line_length = off
+
+# scdoc indents a line only when the leading whitespace is a literal tab. An
+# editor that expands those tabs leaves the source readable and silently drops
+# the indentation from the rendered man page, so the tab is load-bearing.
+[*.scd]
+indent_style = tab

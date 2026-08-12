@@ -5,10 +5,12 @@ that template and a reader who reformats it will hit the same thing.
 
 | Field        | Value                                             |
 | ------------ | ------------------------------------------------- |
+| Id           | `KI-0001`                                         |
 | Component    | dprint markdown plugin                            |
 | Affected     | 0.22.0, the version pinned in `dprint.json`       |
 | Severity     | cosmetic, but silently corrupts a shipped payload |
-| Status       | open upstream; worked around here                 |
+| Status       | `masked` — open upstream, worked around here      |
+| Revalidate   | on every `dprint` version bump in `dprint.json`   |
 | Last checked | 2026-08-12                                        |
 
 ## Symptom

@@ -1,27 +1,34 @@
 # CI for plan-xp.
 #
-# exobrain-tech, and any other consumer, tracks this repository's `develop`
-# branch through a flake input, so an unverified `develop` breaks a consumer
-# the moment it runs `nix flake update`. That is why every push to `develop`
-# runs the same surface a maintainer runs locally, and why the branch is
-# protected by this workflow rather than by convention.
+# `master` is the branch this workflow gates. Day-to-day work happens on
+# `develop` and is proven by the local hook set, which runs the same gates: the
+# pre-commit stage on every commit and the pre-push stage before the branch
+# leaves the machine. CI is the check that the release branch cannot skip.
+#
+# `master` does not exist yet, so no run fires until it is created. That is the
+# intended state and not a misconfiguration.
 name: ci
 
 on:
   push:
-    branches: [develop, main]
+    branches: [master]
   pull_request:
-    branches: [develop, main]
+    branches: [master]
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The workflow reads the repository and needs nothing else. A job that ever needs
+# more asks for it itself, so the default stays the smallest thing that works.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The flow diagnostics this project plans to build read repository
           # history, so a shallow clone would make them silently wrong. Fetching
@@ -43,10 +50,28 @@ jobs:
       - name: just check
         run: nix develop --command just check
 
+      # `check` opens with `dprint fmt`, which rewrites files rather than
+      # reporting on them. Locally the rewrite is the point; here it would let
+      # formatting drift pass green, because the formatter fixes the file before
+      # the hook that would have failed on it ever runs. A run therefore has to
+      # end with the tracked tree exactly as it was committed.
+      - name: the checks rewrote nothing
+        run: git diff --exit-code
+
+      # `just check` runs the pre-commit stage only. The link check is
+      # `pre-push` and never fires there, so a dead link reaches the release
+      # branch with every gate green. `commit-msg` is deliberately not run: it
+      # gates a message being written, and there is no message to write here.
+      - name: pre-push hooks
+        run: nix develop --command pre-commit run --all-files --hook-stage pre-push
+
+      # ADR-0017 leaves one implementation of the install layout, so this is
+      # both the packager path and the developer path. DESTDIR stages it into an
+      # empty tree, which is what makes a real install and a test the same code.
       - name: staged install and uninstall
         run: |
           staging="$(mktemp -d)"
-          nix develop --command make install DESTDIR="$staging" PREFIX=/usr/local
+          nix develop --command env DESTDIR="$staging" PREFIX=/usr/local ./install.sh
           test -x "$staging/usr/local/bin/plan"
-          nix develop --command make uninstall DESTDIR="$staging" PREFIX=/usr/local
+          nix develop --command env DESTDIR="$staging" PREFIX=/usr/local ./uninstall.sh
           test ! -e "$staging/usr/local/bin/plan"

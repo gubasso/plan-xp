@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Install plan-xp without Nix, Make, or root when none of the three is wanted.
+# Install plan-xp, with or without Nix, with or without root.
 #
-# It picks a prefix the way a user expects: root installs system-wide, a normal
-# user installs under XDG paths in their home. PREFIX overrides both. Everything
-# it writes is recorded in a manifest, and uninstall.sh removes exactly what the
-# manifest names and nothing else.
+# ADR-0017 makes this pair the only implementation of the install layout, so it
+# serves the developer, the non-Nix user, and the packager alike: it picks a
+# prefix the way a user expects — root system-wide, a normal user under
+# $HOME/.local — while PREFIX and DESTDIR override that the way the GNU
+# standards describe. Everything it writes is recorded in a manifest, and
+# uninstall.sh removes exactly what the manifest names and nothing else.
 set -euo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
@@ -28,7 +30,7 @@ completion. Writes a manifest that uninstall.sh reads.
 
 environment:
   PREFIX   install prefix. Defaults to /usr/local for root and to
-           ${XDG_DATA_HOME:-$HOME/.local} for a normal user.
+           $HOME/.local for a normal user.
   DESTDIR  staging root prepended to every path. Empty by default.
 
 options:

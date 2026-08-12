@@ -31,6 +31,18 @@ valid; whether it was the right document is a review responsibility, stated as s
 
 `docs/explanation/host-integration.md` owns the full rule.
 
+## Non-negotiable: the repository is self-contained
+
+Everything needed to understand, build, operate, or gate plan-xp is in this repository. An outbound
+reference is a public link offered as further reading, never a prerequisite — and never a dependency
+on a personal, local, or mutating path, repository, or tool.
+
+Knowledge a change leans on comes in with the change, as a doc, an ADR, or a comment; the link stays
+as a citation and the borrowed substance stays here.
+
+The test: clone this repository alone onto a machine that has nothing else of ours. If a reader, a
+build, or a gate still needs something outside it, that something belongs in.
+
 ## Non-negotiable: a shipped artifact is proven by a gate
 
 Every executable, schema, payload, and record this project ships carries three obligations in the

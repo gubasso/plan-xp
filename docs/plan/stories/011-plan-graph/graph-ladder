@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Measured prototype for `plan graph`. Evidence, not a shipped program: it is not
-# in bin/, not installed by the Makefile, and not on any PATH.
+# in bin/, not installed by the installer scripts, and not on any PATH.
 #
 # Draws the record's dependency graph as a ladder: one row per story, one column
 # per open edge, corners in box-drawing characters. Nothing outside the declared
