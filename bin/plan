@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# plan — the plan-xp command.
+#
+# A thin entry point and nothing else: it resolves its own location through
+# symlinks, binds the library, command, and data directories, and hands off to
+# plan::main. Every capability is a verb under libexec/commands/, so this file
+# never grows when the program does.
+set -euo pipefail
+shopt -s inherit_errexit 2>/dev/null || true
+
+# Resolve through symlinks so `stow`, `make install`, and a Nix profile link all
+# land on the real directory rather than on the link's own parent.
+__plan_script_dir() {
+  local src="${BASH_SOURCE[0]}" dir
+  while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [ "${src:0:1}" = / ] || src="$dir/$src"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+
+PLAN_XP_BIN_DIR="$(__plan_script_dir)"
+PLAN_XP_ROOT="$(dirname "$PLAN_XP_BIN_DIR")"
+
+# Two layouts must both work. In a checkout, lib/ and libexec/ sit beside bin/.
+# In an install they are namespaced under the program name, because a shared
+# prefix such as /usr/local holds every package's files in one lib/ and one
+# libexec/ and an unnamespaced core.sh would collide.
+if [ -d "$PLAN_XP_ROOT/lib/plan-xp" ]; then
+  PLAN_XP_LIB_DIR="$PLAN_XP_ROOT/lib/plan-xp"
+  PLAN_XP_LIBEXEC_DIR="$PLAN_XP_ROOT/libexec/plan-xp/commands"
+  PLAN_XP_SHARE_DIR="$PLAN_XP_ROOT/share/plan-xp"
+else
+  PLAN_XP_LIB_DIR="$PLAN_XP_ROOT/lib"
+  PLAN_XP_LIBEXEC_DIR="$PLAN_XP_ROOT/libexec/commands"
+  PLAN_XP_SHARE_DIR="$PLAN_XP_ROOT/share"
+fi
+readonly PLAN_XP_BIN_DIR PLAN_XP_ROOT PLAN_XP_LIB_DIR PLAN_XP_LIBEXEC_DIR PLAN_XP_SHARE_DIR
+
+# helpers is eager because every other file calls its diagnostics; loader and
+# core are eager because dispatch itself lives in them. Verb files are not.
+# shellcheck source=../lib/helpers.sh
+source "$PLAN_XP_LIB_DIR/helpers.sh"
+# shellcheck source=../lib/loader.sh
+source "$PLAN_XP_LIB_DIR/loader.sh"
+# shellcheck source=../lib/core.sh
+source "$PLAN_XP_LIB_DIR/core.sh"
+
+plan::main "$@"

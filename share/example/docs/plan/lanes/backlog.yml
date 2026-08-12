@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../../schema/plan-lane.schema.json
+lane: backlog
+stories:
+  - id: "013"
+    slug: oauth-hardening
+    type: story
+    points: 3
+    needs: ["009"]
+    epic: "014"
+    tags: [security]
+    note: waits on the release gate landing first

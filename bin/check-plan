@@ -1,0 +1,591 @@
+#!/usr/bin/env bash
+# Validate a project's plan zone and optionally repair the orders it can derive:
+# legal ranking in backlog and todo, and close-date sequence in closed.
+# JSON Schema owns one lane file's shape. This script owns cross-file facts.
+#
+# The zone is located by the argument, because config.yml lives inside the zone
+# and cannot bootstrap its own location. The config's two path keys say how deep
+# the zone sits, which is what lets an Amends path resolve against the project
+# root rather than against a guess. Nothing here knows what a host's documents
+# are organised by; it knows only that a declared path must resolve.
+set -euo pipefail
+
+MODE=check
+case "${1:-}" in
+  --rank-fix)
+    MODE=fix
+    shift
+    ;;
+  --rank-slots)
+    MODE=slots
+    shift
+    ;;
+  --help)
+    printf 'usage: check-plan [--rank-fix|--rank-slots] PLAN_DIR\n'
+    exit 0
+    ;;
+  --*)
+    printf 'check-plan: unknown option %s\n' "$1" >&2
+    exit 2
+    ;;
+esac
+
+# E1. No default. A built-in layout guess here would be this program asserting a
+# directory shape it has no business asserting, and this was the last one left.
+if [ "${1:-}" = "" ]; then
+  printf 'usage: check-plan [--rank-fix|--rank-slots] PLAN_DIR\n' >&2
+  exit 2
+fi
+PLAN_DIR="${1%/}"
+LANE_DIR="$PLAN_DIR/lanes"
+STORY_DIR="$PLAN_DIR/stories"
+EPIC_DIR="$PLAN_DIR/epics"
+QUESTIONS="$PLAN_DIR/open-questions.md"
+LANES=(backlog todo doing review closed)
+WORK_LANES=(doing review)
+status=0
+rank_status=0
+
+fail() { # fail <location> <message>
+  printf '%s: %s\n' "$1" "$2" >&2
+  status=1
+}
+
+rank_fail() { # rank_fail <location> <message>
+  printf '%s: %s\n' "$1" "$2" >&2
+  rank_status=1
+}
+
+# A third class, for a fact the writer can repair on request. It reaches the
+# reader and never reaches an exit code, so a repairable order is not a gate.
+warn() { # warn <location> <message>
+  printf '%s: warning: %s\n' "$1" "$2" >&2
+}
+
+[ -d "$LANE_DIR" ] || {
+  fail "$LANE_DIR" "lane directory not found"
+  exit 1
+}
+
+# E2. Two scalars out of config.yml, in the same canonical flat subset the lane
+# parser already accepts. It deliberately reads nothing else: growing this into
+# a general YAML reader would quietly become the shared-parser work that is a
+# separate spike, and would put a second parser in a program that has one.
+read_config() { # read_config <key> -> value, empty when absent
+  local key="$1" file="$PLAN_DIR/config.yml"
+  [ -f "$file" ] || return 0
+  awk -v key="$key" '
+    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    function unquote(s) {
+      if (s ~ /^".*"$/ || s ~ /^'"'"'.*'"'"'$/) s = substr(s, 2, length(s) - 2)
+      return s
+    }
+    /^[ \t]*#/ || /^[ \t]*$/ { next }
+    index($0, key ":") == 1 {
+      val = $0; sub(/^[A-Za-z_]+:[ \t]*/, "", val)
+      print unquote(trim(val)); exit
+    }
+  ' "$file"
+}
+
+# E3. The project root is what an outbound reference resolves against. The two
+# config keys state the zone's own depth, so stripping <docs_root>/<plan_zone>
+# from the tail of the given directory names the root exactly, at any depth and
+# under any docs-directory name. Without a config file the depth is guessed at
+# two levels, which is right only for a zone exactly two directories deep, so
+# the guess is announced rather than made silently. A missing config file is not a
+# failure here: making it one is a separate, recorded decision.
+DOCS_ROOT="$(read_config docs_root)"
+PLAN_ZONE="$(read_config plan_zone)"
+if [ -n "$DOCS_ROOT" ] && [ -n "$PLAN_ZONE" ]; then
+  zone_suffix="${DOCS_ROOT%/}/${PLAN_ZONE%/}"
+  if [ "$PLAN_DIR" = "$zone_suffix" ]; then
+    PROJECT_ROOT="."
+  elif [ "${PLAN_DIR%/"$zone_suffix"}" != "$PLAN_DIR" ]; then
+    PROJECT_ROOT="${PLAN_DIR%/"$zone_suffix"}"
+  else
+    fail "$PLAN_DIR/config.yml" \
+      "docs_root '$DOCS_ROOT' and plan_zone '$PLAN_ZONE' do not end the plan directory given ($PLAN_DIR)"
+    PROJECT_ROOT="$(dirname "$(dirname "$PLAN_DIR")")"
+  fi
+else
+  warn "$PLAN_DIR" \
+    "no config.yml declaring docs_root and plan_zone; the project root was guessed two levels up"
+  PROJECT_ROOT="$(dirname "$(dirname "$PLAN_DIR")")"
+fi
+
+parse_lane() { # parse_lane <file> -> line US id US key US value
+  awk '
+    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+    function unquote(s) {
+      if (s ~ /^".*"$/ || s ~ /^'\''.*'\''$/) s = substr(s, 2, length(s) - 2)
+      return s
+    }
+    /^[ \t]*#/ || /^[ \t]*$/ { next }
+    /^[A-Za-z_]+:/ {
+      key = $0; sub(/:.*$/, "", key)
+      val = $0; sub(/^[A-Za-z_]+:[ \t]*/, "", val)
+      if (key == "stories") next
+      printf "%d\037\037%s\037%s\n", NR, key, unquote(trim(val)); next
+    }
+    /^[ \t]*-[ \t]+id:/ {
+      val = $0; sub(/^[ \t]*-[ \t]+id:[ \t]*/, "", val)
+      id = unquote(trim(val))
+      printf "%d\037%s\037id\037%s\n", NR, id, id; next
+    }
+    /^[ \t]+[a-z_]+:/ {
+      if (id == "") { printf "%d\037\037!orphan-field\037%s\n", NR, $0; next }
+      key = $0; sub(/^[ \t]+/, "", key); sub(/:.*$/, "", key)
+      val = $0; sub(/^[ \t]+[a-z_]+:[ \t]*/, "", val)
+      printf "%d\037%s\037%s\037%s\n", NR, id, key, unquote(trim(val)); next
+    }
+    { printf "%d\037%s\037!unparsed\037%s\n", NR, id, $0 }
+  ' "$1"
+}
+
+flow_list() { # flow_list <raw> -> space-separated ids, or !badlist
+  local raw="$1"
+  case "$raw" in
+    "[]" | "") printf '' ;;
+    \[*\])
+      printf '%s' "${raw:1:${#raw}-2}" \
+        | tr ',' '\n' \
+        | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^"//; s/"$//; s/^'\''//; s/'\''$//' \
+        | grep -v '^$' | tr '\n' ' '
+      ;;
+    *) printf '!badlist' ;;
+  esac
+}
+
+declare -A LANE_OF SLUG_OF TYPE_OF NEEDS_OF OUTCOME_OF CLOSED_OF SUCC_OF LINE_OF
+declare -A INDEX_OF BLOCKED_OF EPIC_OF
+ALL_IDS=()
+
+for lane in "${LANES[@]}"; do
+  file="$LANE_DIR/$lane.yml"
+  if [ ! -f "$file" ]; then
+    fail "$file" "missing lane file (all five lanes must exist, even when empty)"
+    continue
+  fi
+
+  declared_lane=""
+  index=0
+  while IFS=$'\037' read -r ln id key val; do
+    loc="$file:$ln"
+    case "$key" in
+      '!orphan-field') fail "$loc" "field outside any entry: $val" ;;
+      '!unparsed') fail "$loc" "not in canonical form: $val" ;;
+      lane) declared_lane="$val" ;;
+      id)
+        index=$((index + 1))
+        if [ -n "${LANE_OF[$id]:-}" ]; then
+          fail "$loc" "id $id already appears in ${LANE_OF[$id]}.yml"
+        else
+          ALL_IDS+=("$id")
+        fi
+        LANE_OF[$id]="$lane"
+        INDEX_OF[$id]="$index"
+        LINE_OF[$id]="$loc"
+        NEEDS_OF[$id]=""
+        ;;
+      slug) SLUG_OF[$id]="$val" ;;
+      type) TYPE_OF[$id]="$val" ;;
+      points) ;;
+      # The schema owns the slug pattern; this only records the reference.
+      epic) EPIC_OF[$id]="$val" ;;
+      note | tags) ;;
+      outcome) OUTCOME_OF[$id]="$val" ;;
+      closed) CLOSED_OF[$id]="$val" ;;
+      succeeded_by) SUCC_OF[$id]="$val" ;;
+      needs)
+        parsed="$(flow_list "$val")"
+        if [ "$parsed" = "!badlist" ]; then
+          fail "$loc" 'needs must be a flow sequence on one line, e.g. needs: ["006", "007"]'
+        else
+          NEEDS_OF[$id]="$parsed"
+        fi
+        ;;
+      *) fail "$loc" "unknown field '$key' (the schema owns the field list)" ;;
+    esac
+  done < <(parse_lane "$file")
+
+  [ "$declared_lane" = "$lane" ] \
+    || fail "$file" "lane: '$declared_lane' does not match the file name '$lane'"
+done
+
+is_closed() { [ "${LANE_OF[$1]:-}" = closed ]; }
+
+# Amends declares an outbound obligation, so every path it names must resolve.
+# A story and an epic make the same promise and are held to the same check.
+check_amends() { # check_amends <document>
+  local doc="$1" ln path
+  # Only the leading inline-code token of an Amends list item is a spec path; an
+  # identifier inside the assertion that follows is prose, and `None` is not a list.
+  while IFS=: read -r ln path; do
+    [ -n "$path" ] || continue
+    case "$path" in
+      /*)
+        fail "$doc:$ln" "Amends path must be project-relative, not absolute: $path"
+        continue
+        ;;
+    esac
+    [ -e "$PROJECT_ROOT/$path" ] \
+      || fail "$doc:$ln" "Amends path does not exist: $path"
+  done < <(awk '
+    /^## Amends[ \t]*$/ { in_amends=1; next }
+    in_amends && /^## / { exit }
+    in_amends && /^[ \t]*-[ \t]+`[^`]+`/ {
+      match($0, /`[^`]+`/)
+      print NR ":" substr($0, RSTART + 1, RLENGTH - 2)
+    }
+  ' "$doc")
+}
+
+# Story filename agreement, both directions, plus story-content checks.
+for id in "${ALL_IDS[@]}"; do
+  slug="${SLUG_OF[$id]:-}"
+  loc="${LINE_OF[$id]}"
+  [ -n "$slug" ] || {
+    fail "$loc" "entry $id has no slug"
+    continue
+  }
+  story="$STORY_DIR/$id-$slug.md"
+  if [ ! -f "$story" ]; then
+    fail "$loc" "no story file $story"
+    continue
+  fi
+
+  check_amends "$story"
+
+  case "${TYPE_OF[$id]:-}" in
+    story | spike)
+      if ! awk '
+        /^## Example[ \t]*$/ { in_example=1; next }
+        in_example && /^## / { exit }
+        in_example && /^```/ { found=1 }
+        END { exit !found }
+      ' "$story"; then
+        fail "$story" "## Example has no fenced block; type ${TYPE_OF[$id]:-} must show its outcome"
+      fi
+      ;;
+  esac
+done
+
+if [ -d "$STORY_DIR" ]; then
+  while IFS= read -r story; do
+    base="$(basename "$story" .md)"
+    id="${base%%-*}"
+    if [ -z "${LANE_OF[$id]:-}" ]; then
+      fail "$story" "story file has no entry in any lane"
+    elif [ "$base" != "$id-${SLUG_OF[$id]:-}" ]; then
+      fail "$story" "story file name does not match entry $id: expected $id-${SLUG_OF[$id]:-}.md"
+    fi
+  done < <(find "$STORY_DIR" -maxdepth 1 -type f -name '*.md' | sort)
+fi
+
+# Epics are named like stories, and share their id space so that one id names one
+# thing anywhere in the zone. This scan builds the map references resolve
+# against, and is the only place an epic's own id is read.
+declare -A EPIC_FILE_OF
+if [ -d "$EPIC_DIR" ]; then
+  while IFS= read -r doc; do
+    base="$(basename "$doc" .md)"
+    if [[ ! $base =~ ^([0-9]{3})-([a-z0-9]+(-[a-z0-9]+)*)$ ]]; then
+      fail "$doc" "epic file name must be <id>-<slug>.md with a three-digit id"
+      continue
+    fi
+    epic_id="${BASH_REMATCH[1]}"
+    [ -z "${EPIC_FILE_OF[$epic_id]:-}" ] \
+      || fail "$doc" "epic id $epic_id already names ${EPIC_FILE_OF[$epic_id]}"
+    [ -z "${LANE_OF[$epic_id]:-}" ] \
+      || fail "$doc" "epic id $epic_id is already a story entry in ${LANE_OF[$epic_id]}.yml"
+    EPIC_FILE_OF[$epic_id]="$doc"
+    check_amends "$doc"
+  done < <(find "$EPIC_DIR" -maxdepth 1 -type f -name '*.md' | sort)
+fi
+
+# An entry's epic is a gated reference. The reverse does not hold: an epic no
+# entry carries is a first spec draft, so nothing scans back from the document.
+for id in "${ALL_IDS[@]}"; do
+  epic="${EPIC_OF[$id]:-}"
+  [ -n "$epic" ] || continue
+  [ -n "${EPIC_FILE_OF[$epic]:-}" ] \
+    || fail "${LINE_OF[$id]}" "epic $epic has no document under $EPIC_DIR"
+done
+
+# Dependency edges, cross-lane gates, and terminal consistency.
+for id in "${ALL_IDS[@]}"; do
+  loc="${LINE_OF[$id]}"
+  for need in ${NEEDS_OF[$id]:-}; do
+    if [ "$need" = "$id" ]; then
+      fail "$loc" "story $id needs itself"
+      continue
+    fi
+    if [ -z "${LANE_OF[$need]:-}" ]; then
+      fail "$loc" "needs $need, which is in no lane"
+      continue
+    fi
+    for work_lane in "${WORK_LANES[@]}"; do
+      if [ "${LANE_OF[$id]}" = "$work_lane" ] && ! is_closed "$need"; then
+        fail "$loc" "in $work_lane.yml but needs $need, which is still ${LANE_OF[$need]}"
+      fi
+    done
+  done
+
+  if is_closed "$id"; then
+    [ -n "${OUTCOME_OF[$id]:-}" ] || fail "$loc" "closed entry $id has no outcome"
+    [ -n "${CLOSED_OF[$id]:-}" ] || fail "$loc" "closed entry $id has no closed date"
+  else
+    [ -z "${OUTCOME_OF[$id]:-}" ] || fail "$loc" "outcome on a non-closed entry"
+    [ -z "${CLOSED_OF[$id]:-}" ] || fail "$loc" "closed date on a non-closed entry"
+  fi
+  succ="${SUCC_OF[$id]:-}"
+  [ -z "$succ" ] || [ -n "${LANE_OF[$succ]:-}" ] \
+    || fail "$loc" "succeeded_by $succ, which is in no lane"
+done
+
+# Open questions supply the second half of eligibility.
+if [ -f "$QUESTIONS" ]; then
+  while IFS=: read -r ln raw; do
+    ids="$(printf '%s' "$raw" \
+      | sed 's/^[[:space:]]*Blocks:[[:space:]]*//; s/[[:space:]]*—.*$//' \
+      | tr ',' '\n' | tr -d ' ' | grep -v '^$' || true)"
+    loc="$QUESTIONS:$ln"
+    if [ -z "$ids" ]; then
+      fail "$loc" "Blocks: names no story id (grammar: Blocks: 004, 005 — why)"
+      continue
+    fi
+    open_count=0
+    for id in $ids; do
+      if [ -z "${LANE_OF[$id]:-}" ]; then
+        fail "$loc" "blocks $id, which is in no lane"
+        continue
+      fi
+      BLOCKED_OF[$id]=1
+      is_closed "$id" || open_count=$((open_count + 1))
+      for work_lane in "${WORK_LANES[@]}"; do
+        [ "${LANE_OF[$id]}" = "$work_lane" ] \
+          && fail "$loc" "blocks $id, which is already in $work_lane.yml"
+      done
+    done
+    [ "$open_count" -gt 0 ] || fail "$loc" "stale: every story it blocks is closed"
+  done < <(grep -n '^[[:space:]]*Blocks:' "$QUESTIONS" || true)
+
+  # A question with no Blocks line would otherwise be invisible to every check
+  # above, so the rule that a question blocking nothing belongs in drafts is
+  # enforced here, over question sections rather than over Blocks lines.
+  while IFS=$'\t' read -r ln heading; do
+    fail "$QUESTIONS:$ln" "question '$heading' has no Blocks: line; a question that blocks nothing belongs in drafts"
+  done < <(awk '
+    /^## / { if (section && !blocks) printf "%d\t%s\n", line, title
+             section=1; blocks=0; line=NR; title=substr($0, 4); next }
+    section && /^[ \t]*Blocks:/ { blocks=1 }
+    END { if (section && !blocks) printf "%d\t%s\n", line, title }
+  ' "$QUESTIONS")
+fi
+
+# Cycles, by Kahn's algorithm over all needs edges.
+declare -A INDEGREE REMOVED
+for id in "${ALL_IDS[@]}"; do INDEGREE[$id]=0; done
+for id in "${ALL_IDS[@]}"; do
+  for need in ${NEEDS_OF[$id]:-}; do
+    [ -n "${LANE_OF[$need]:-}" ] && [ "$need" != "$id" ] || continue
+    INDEGREE[$id]=$((INDEGREE[$id] + 1))
+  done
+done
+remaining=${#ALL_IDS[@]}
+progress=1
+while [ "$progress" -eq 1 ]; do
+  progress=0
+  for id in "${ALL_IDS[@]}"; do
+    [ -z "${REMOVED[$id]:-}" ] || continue
+    [ "${INDEGREE[$id]}" -eq 0 ] || continue
+    REMOVED[$id]=1
+    remaining=$((remaining - 1))
+    progress=1
+    for other in "${ALL_IDS[@]}"; do
+      for need in ${NEEDS_OF[$other]:-}; do
+        [ "$need" = "$id" ] && INDEGREE[$other]=$((INDEGREE[$other] - 1))
+      done
+    done
+  done
+done
+if [ "$remaining" -gt 0 ]; then
+  cycle=""
+  for id in "${ALL_IDS[@]}"; do [ -n "${REMOVED[$id]:-}" ] || cycle="$cycle $id"; done
+  fail "$LANE_DIR" "dependency cycle among:$cycle"
+fi
+
+eligible() { # eligible <id>
+  local id="$1" need
+  [ -z "${BLOCKED_OF[$id]:-}" ] || return 1
+  for need in ${NEEDS_OF[$id]:-}; do is_closed "$need" || return 1; done
+}
+
+lane_ids() { # lane_ids <lane>
+  local lane="$1" id
+  for id in "${ALL_IDS[@]}"; do
+    [ "${LANE_OF[$id]}" = "$lane" ] && printf '%s %s\n' "${INDEX_OF[$id]}" "$id"
+  done | sort -n | cut -d' ' -f2
+}
+
+# Ranking checks: R2 in backlog and todo; R1 in todo only.
+for lane in backlog todo; do
+  mapfile -t ids < <(lane_ids "$lane")
+  seen_ineligible=0
+  for id in "${ids[@]}"; do
+    if [ "$lane" = todo ]; then
+      if eligible "$id"; then
+        [ "$seen_ineligible" -eq 0 ] \
+          || rank_fail "${LINE_OF[$id]}" "eligible story $id sits below an ineligible story"
+      else
+        seen_ineligible=1
+      fi
+    fi
+    for need in ${NEEDS_OF[$id]:-}; do
+      if [ "${LANE_OF[$need]:-}" = "$lane" ] \
+        && [ "${INDEX_OF[$id]}" -lt "${INDEX_OF[$need]}" ]; then
+        rank_fail "${LINE_OF[$id]}" "story $id sits above dependency $need in $lane.yml"
+      fi
+    done
+  done
+done
+
+# closed.yml is an append-only log, so its order is its close dates. A date out
+# of sequence is repairable rather than wrong, so it warns and never gates.
+mapfile -t closed_ids < <(lane_ids closed)
+previous=""
+previous_id=""
+for id in "${closed_ids[@]}"; do
+  current="${CLOSED_OF[$id]:-}"
+  [ -n "$current" ] || continue
+  if [ -n "$previous" ] && [[ $current < $previous ]]; then
+    warn "${LINE_OF[$id]}" \
+      "closed $current sits below $previous on $previous_id; closed.yml is an append-only log (--rank-fix restores it)"
+  fi
+  previous="$current"
+  previous_id="$id"
+done
+
+stable_toposort() { # stable_toposort <ids...>
+  local -a left=("$@") out=() next=()
+  local id need blocked chosen
+  while [ "${#left[@]}" -gt 0 ]; do
+    chosen=""
+    for id in "${left[@]}"; do
+      blocked=0
+      for need in ${NEEDS_OF[$id]:-}; do
+        for candidate in "${left[@]}"; do [ "$need" = "$candidate" ] && blocked=1; done
+      done
+      if [ "$blocked" -eq 0 ]; then
+        chosen="$id"
+        break
+      fi
+    done
+    [ -n "$chosen" ] || return 1
+    out+=("$chosen")
+    next=()
+    for id in "${left[@]}"; do [ "$id" = "$chosen" ] || next+=("$id"); done
+    left=("${next[@]}")
+  done
+  printf '%s\n' "${out[@]}"
+}
+
+desired_lane_order() { # desired_lane_order <lane>
+  local lane="$1" id
+  local -a ids=() yes=() no=()
+  mapfile -t ids < <(lane_ids "$lane")
+  if [ "$lane" = closed ]; then
+    # An append-only log orders by close date, not by dependency. The sort is
+    # stable on the current position, so one day's closes keep their order.
+    {
+      for id in "${ids[@]}"; do
+        printf '%s\t%s\t%s\n' "${CLOSED_OF[$id]:-}" "${INDEX_OF[$id]}" "$id"
+      done
+    } | sort -t"$(printf '\t')" -k1,1 -k2,2n | cut -f3
+  elif [ "$lane" = todo ]; then
+    for id in "${ids[@]}"; do
+      if eligible "$id"; then yes+=("$id"); else no+=("$id"); fi
+    done
+    [ "${#yes[@]}" -eq 0 ] || stable_toposort "${yes[@]}"
+    [ "${#no[@]}" -eq 0 ] || stable_toposort "${no[@]}"
+  else
+    [ "${#ids[@]}" -eq 0 ] || stable_toposort "${ids[@]}"
+  fi
+}
+
+rewrite_lane() { # rewrite_lane <lane> <ordered ids...>
+  local lane="$1"
+  shift
+  local file="$LANE_DIR/$lane.yml" line current="" id
+  local -a header=()
+  declare -A blocks=()
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line =~ ^[[:space:]]*-[[:space:]]+id:[[:space:]]*[\"\']?([0-9]{3}) ]]; then
+      current="${BASH_REMATCH[1]}"
+    fi
+    if [ -z "$current" ]; then
+      header+=("$line")
+    else
+      blocks[$current]+="$line"$'\n'
+    fi
+  done <"$file"
+  tmp="$(mktemp "${file}.rank.XXXXXX")"
+  for line in "${header[@]}"; do printf '%s\n' "$line" >>"$tmp"; done
+  for id in "$@"; do printf '%s' "${blocks[$id]}" >>"$tmp"; done
+  # Capture restores the final newline the read loop consumed; a source file
+  # without one must stay without one, or legal input is not byte-identical.
+  if [ -n "$(tail -c 1 "$file")" ]; then truncate -s -1 "$tmp"; fi
+  if ! cmp -s "$file" "$tmp"; then mv "$tmp" "$file"; else rm "$tmp"; fi
+}
+
+report_slots() { # report_slots <lane>
+  local lane="$1" id need candidate blocked chosen position=1
+  local -a left=() candidates=() next=()
+  mapfile -t left < <(lane_ids "$lane")
+  printf '%s.yml\n' "$lane"
+  while [ "${#left[@]}" -gt 0 ]; do
+    candidates=()
+    for id in "${left[@]}"; do
+      blocked=0
+      for need in ${NEEDS_OF[$id]:-}; do
+        for candidate in "${left[@]}"; do [ "$need" = "$candidate" ] && blocked=1; done
+      done
+      if [ "$lane" = todo ]; then
+        any_eligible=0
+        for candidate in "${left[@]}"; do eligible "$candidate" && any_eligible=1; done
+        [ "$any_eligible" -eq 0 ] || eligible "$id" || blocked=1
+      fi
+      [ "$blocked" -eq 1 ] || candidates+=("$id")
+    done
+    printf '  %d:' "$position"
+    printf ' %s' "${candidates[@]}"
+    printf '\n'
+    # Advance with a legal entry, so the reported slots compose into an order
+    # that is actually legal rather than replaying the current file order.
+    chosen="${candidates[0]:-${left[0]}}"
+    next=()
+    for id in "${left[@]}"; do [ "$id" = "$chosen" ] || next+=("$id"); done
+    left=("${next[@]}")
+    position=$((position + 1))
+  done
+}
+
+case "$MODE" in
+  check)
+    [ "$status" -eq 0 ] && [ "$rank_status" -eq 0 ]
+    ;;
+  slots)
+    [ "$status" -eq 0 ] || exit "$status"
+    report_slots backlog
+    report_slots todo
+    ;;
+  fix)
+    [ "$status" -eq 0 ] || exit "$status"
+    for lane in backlog todo closed; do
+      mapfile -t desired < <(desired_lane_order "$lane")
+      rewrite_lane "$lane" "${desired[@]}"
+    done
+    "$0" "$PLAN_DIR"
+    ;;
+esac

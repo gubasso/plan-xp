@@ -1,0 +1,27 @@
+/.draft/
+result
+result-*
+.direnv/
+
+# lychee link-checker cache (pre-push hook)
+.lycheecache
+
+# Build outputs from the Makefile.
+/man/*.1
+/dist/
+
+# --- cog gitignore (generic) ---
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+# Logs and temporary files
+*.log
+tmp/
+.tmp/
+# Local environment and secrets
+.env
+.env.local

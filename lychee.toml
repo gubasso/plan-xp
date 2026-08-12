@@ -1,0 +1,32 @@
+# lychee link-checker config. Lives at the repo root and tunes the lychee
+# pre-commit hook (concurrency, retries, accept/exclude rules).
+#
+# Scope note: lychee checks http(s) only, so it does NOT cover relative links.
+# Those are gated by markdownlint-cli2 with the `markdownlint-rule-relative-links`
+# custom rule. The two tools are disjoint and both are required.
+
+# Only check http(s); file:// links to sibling repos are not checkable.
+scheme = ["http", "https"]
+
+# Tolerate bot-blocking and rate-limit responses. 200/203/206 are normal OK;
+# 401/403 frequently mean "anti-bot challenge" rather than "dead link";
+# 429/503 are transient; 520-525 are Cloudflare origin-side errors.
+accept = ["200..=206", "401", "403", "429", "503", "520..=525"]
+
+max_concurrency = 32
+max_retries = 1
+timeout = 20
+retry_wait_time = 2
+max_redirects = 5
+
+cache = true
+max_cache_age = "1d"
+
+exclude_loopback = true
+
+exclude = [
+  # Anti-bot challenge hosts (links valid in a browser).
+  "^https?://(www\\.)?stackoverflow\\.com",
+  "^https?://(www\\.)?unix\\.stackexchange\\.com",
+  "^https?://(www\\.)?gnu\\.org",
+]

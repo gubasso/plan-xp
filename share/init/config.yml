@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schema/plan-config.schema.json
+#
+# Every key is required and none has a default. docs_root is the path from your
+# project root to your documentation directory; plan_zone is the path from there
+# to this zone. Together they say how deep this zone sits, which is how a tool
+# computes the project root that an Amends path resolves against.
+#
+# Replace both values with your project's own. docs and plan are only the most
+# common answer, not an assumption this tool makes.
+docs_root: docs
+plan_zone: plan
+iteration:
+  start: "1970-01-01"
+  length_days: 14

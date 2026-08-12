@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../../../schema/plan-lane.schema.json
+lane: todo
+stories:
+
+  - id: "006"
+    slug: proxy-guide
+    type: chore
+    points: 1
+    needs: ["002"]
+
+  - id: "009"
+    slug: release-readiness
+    type: story
+    points: 2
+    needs: ["006"]
+    tags: [release]

@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
+lane: backlog
+stories:
+
+  - id: "005"
+    slug: the-config-file-is-required
+    type: story
+    points: 3
+    needs: ["004"]
+    epic: "001"
+    tags: [governance]
+
+  - id: "006"
+    slug: the-lane-entry-carries-a-summary
+    type: story
+    points: 2
+    needs: []
+    epic: "001"
+    tags: [governance]
+
+  - id: "007"
+    slug: the-render-toolkit
+    type: story
+    points: 3
+    needs: ["004"]
+    epic: "001"
+
+  - id: "008"
+    slug: plan-doctor
+    type: story
+    points: 3
+    needs: ["004"]
+    epic: "001"
+
+  - id: "009"
+    slug: plan-epics
+    type: story
+    points: 2
+    needs: ["004", "006", "007"]
+    epic: "001"
+
+  - id: "010"
+    slug: plan-board
+    type: story
+    points: 2
+    needs: ["004", "006", "007"]
+    epic: "001"
+
+  - id: "011"
+    slug: plan-graph
+    type: story
+    points: 3
+    needs: ["004", "007"]
+    epic: "001"
+
+  - id: "012"
+    slug: plan-velocity
+    type: story
+    points: 2
+    needs: ["004", "007"]
+    epic: "001"
+
+  - id: "013"
+    slug: plan-flow
+    type: story
+    points: 3
+    needs: ["004"]
+    epic: "001"
+
+  - id: "014"
+    slug: the-aging-chart
+    type: story
+    points: 2
+    needs: ["007", "013"]
+    epic: "002"
+
+  - id: "015"
+    slug: the-plan-dashboard
+    type: story
+    points: 2
+    needs: ["009", "010", "011", "012"]
+    epic: "002"
+
+  - id: "016"
+    slug: plan-fix
+    type: story
+    points: 2
+    needs: ["004"]
+    epic: "001"

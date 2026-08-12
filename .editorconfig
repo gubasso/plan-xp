@@ -1,0 +1,35 @@
+# EditorConfig for a bash CLI project that ships its own documentation.
+# Markdown formatting is owned by dprint + markdownlint, and editorconfig-checker
+# excludes *.md, so no markdown indent block is set here.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,json5,jsonc,yaml,yml,toml}]
+indent_style = space
+indent_size = 2
+
+[Makefile]
+indent_style = tab
+
+# shfmt owns shell indentation entirely, at `-i 2 -ci -bn -s`, and it is wired as
+# its own hook. indent_size is deliberately NOT set here: editorconfig-checker
+# counts leading spaces on every line, including the aligned continuation lines
+# inside an embedded awk program and inside a heredoc, and reports correct
+# alignment as a violation. Two tools owning one rule means the stricter and
+# dumber one wins, so only shfmt owns it. This mirrors the markdown split, where
+# dprint owns formatting and *.md is excluded from this checker.
+[*.{sh,bash,bats}]
+indent_style = space
+
+# The entry points carry no extension, so they are named directly.
+[bin/*]
+indent_style = space
+
+[*.md]
+trim_trailing_whitespace = false
+max_line_length = off

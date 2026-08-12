@@ -1,0 +1,23 @@
+// The epic heading shape, gated by MD043 required-headings.
+//
+// Four story headings are deliberately absent. `In scope` orders a remainder
+// against a point budget and an epic has no budget; `Acceptance`, `Tasks`, and
+// `Rabbit holes` are obligations on a work session, and no session implements
+// an epic.
+{
+  "config": {
+    "MD043": {
+      "headings": [
+        "*",
+        "## Goal",
+        "## Example",
+        "## Core",
+        "## Out of scope",
+        "## Governed by",
+        "## Amends",
+        "## Done when",
+        "## Revisions"
+      ]
+    }
+  }
+}

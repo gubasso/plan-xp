@@ -1,0 +1,26 @@
+# bash completion for plan.
+#
+# The verb list is read from the program rather than hard-coded, so a build that
+# ships a different set completes that set. A completion that promises a verb the
+# binary does not carry is worse than no completion.
+_plan_completions() {
+  local cur prev verbs
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD - 1]}"
+
+  if [ "$COMP_CWORD" -eq 1 ]; then
+    verbs="$(plan help 2> /dev/null |
+      awk '/^commands in this build:/ { grab = 1; next }
+           grab && /^$/ { exit }
+           grab { print $1 }')"
+    mapfile -t COMPREPLY < <(compgen -W "$verbs --help --version" -- "$cur")
+    return 0
+  fi
+
+  case "$prev" in
+    --help | --version) COMPREPLY=() ;;
+    *) mapfile -t COMPREPLY < <(compgen -f -- "$cur") ;;
+  esac
+}
+
+complete -F _plan_completions plan

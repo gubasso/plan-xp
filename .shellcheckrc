@@ -1,0 +1,11 @@
+# ShellCheck configuration for the plan-xp CLI.
+#
+# The entry point sources its libraries through a computed SCRIPT_DIR, which
+# ShellCheck cannot follow statically. external-sources plus the two source
+# paths below let it resolve every `source` directive and check the sourced
+# file, so a typo in a library is caught at lint time rather than at dispatch.
+external-sources=true
+source-path=SCRIPTDIR
+source-path=SCRIPTDIR/lib
+source-path=SCRIPTDIR/../lib
+shell=bash

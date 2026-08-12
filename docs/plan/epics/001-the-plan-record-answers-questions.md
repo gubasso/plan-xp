@@ -1,0 +1,77 @@
+# 001 — The Plan Record Answers Questions Without Being Read by Hand
+
+## Goal
+
+A human or an agent asks what is going on and what is next, and the record answers, without opening
+five YAML files and cross-referencing story titles by eye.
+
+## Example
+
+Today `check-plan` is the only reader, so it can say the record is coherent and nothing else. At the
+end state the same record answers the questions it already contains the data for.
+
+```console
+$ plan next docs/plan
+003  Share the Record Parser  1pt  docs/plan/stories/003-share-the-record-parser.md
+
+$ plan graph --unblocks 003 docs/plan
+closing 003 makes eligible: 004
+
+$ plan velocity docs/plan
+2026-07-06..2026-07-19   4 pts
+2026-07-20..2026-08-02   5 pts
+2026-08-03..2026-08-16   2 pts (partial)
+```
+
+## Core
+
+One entry point over one parser. Every view is a read, exactly one verb writes — `fix`, and only rank
+order inside a lane file — nothing stores derived state, and `validate` is the only verb that gates.
+
+## Out of scope
+
+- A second plan store. Boards, graphs, and rollups are rendered on demand and never committed.
+- A back-index of epic membership. Membership runs from the entry to the document and is found by
+  searching the lane files.
+- A second write path. `fix` repairs rank order and nothing else, no view invokes it, and no verb
+  creates a file inside a plan zone.
+- A second rendering target. The terminal is the only one, and no writer emits a data format, because
+  the record already is one.
+- A composite view that computes. The dashboard calls the verbs that own its panels, so a number has
+  exactly one implementation.
+- Changing the record format. These verbs read what the record already specifies.
+
+## Governed by
+
+- `docs/explanation/plan-record.md` — lanes, eligibility, and the two ranking rules that make the
+  topmost `todo` entry a head read rather than a search.
+- `docs/explanation/validation.md` — the schema-and-linter split, the three diagnostic classes, and
+  the writer's four guarantees.
+- `docs/explanation/command-surface.md` — one command, verbs, source-on-dispatch, and the boundary
+  this end state removes.
+- `docs/explanation/stories-and-estimation.md` — velocity counts `done` only; `cut` delivers nothing
+  and `reshaped` counts through its successor.
+- `docs/decisions/ADR-0008-the-plan-program-exposes-one-command.md` — every capability is a verb, and
+  the reduction of `bin/` happens when the last one lands.
+- `docs/decisions/ADR-0004-the-linter-may-write-the-record.md` — the writer already exists and is
+  bounded; this end state renames the way it is reached and changes none of its properties.
+- `docs/decisions/ADR-0012-a-program-may-declare-optional-runtime-dependencies.md` — a panel may
+  reach for a tool the base runtime cannot match, and never requires it.
+
+## Amends
+
+- `docs/explanation/command-surface.md` — the shipped verb list stops naming an unimplemented set.
+- `docs/reference/diagnostics.md` — the modes table names verbs rather than two programs.
+
+## Done when
+
+Each of `validate`, `next`, `board`, `epics`, `graph`, `velocity`, `flow`, `doctor`, and `fix` runs
+from one entry point against the worked example and against this project's own record, every view
+exits zero on an empty lane, `fix` is the only verb that writes, and every panel is legible with the
+optional tools absent and the escapes stripped.
+
+## Revisions
+
+- Inherited from draft epic id 002. Its `Out of scope` lost one bar — a second program cannot be
+  built here, so there is nothing to forbid — and its `Governed by` now names four subsystem pages
+  instead of eleven records, which is what a subsystem page is for.

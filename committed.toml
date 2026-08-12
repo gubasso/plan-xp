@@ -1,0 +1,28 @@
+# Single source of truth for commit-message linting (crate-ci/committed).
+# Conventional Commits; full subject line <= 72 (GitHub-safe); body lines <= 72.
+#
+# Length model (committed-specific): `line_length` caps EVERY line, incl. the
+# subject line -> this is the real subject ceiling. `subject_length` only caps
+# the description text after `type(scope): ` (rarely the binding constraint).
+style = "conventional"
+subject_length = 72 # description after `type(scope): `
+line_length = 72 # full subject line AND body lines (classic 50/72)
+subject_capitalized = false # CC convention: lowercase description after the colon
+subject_not_punctuated = true # no trailing period
+imperative_subject = false # heuristic mood check off -> avoids false positives
+allowed_types = [
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert",
+]
+# Scope policy: the default subject form is `type(scope/subscope): summary`. The
+# scope is optional but encouraged (a lowercase kebab noun naming the area
+# changed). allowed_scopes is intentionally unset -> every scope passes.

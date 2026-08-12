@@ -1,0 +1,63 @@
+# Hook entries for a project adopting plan-xp.
+#
+# SUBSTITUTE <PLAN_ZONE> BEFORE USE. It is your project's <docs_root>/<plan_zone>
+# from config.yml — `docs/plan` for most projects, `_docs/plan` for a project
+# whose documentation root is `_docs`, and whatever you declared otherwise. There
+# is no default here on purpose: a default would be this file assuming a layout
+# plan-xp deliberately does not assume.
+#
+# Copy the schemas from the installed data directory, or point --schemafile at
+# them there:
+#   $PREFIX/share/plan-xp/schema/plan-lane.schema.json
+#   $PREFIX/share/plan-xp/schema/plan-config.schema.json
+#
+# The two heading-shape hooks need the matching .jsonc files from
+# $PREFIX/share/plan-xp/init/markdownlint/ copied into your .markdownlint/, and
+# they only work if your general markdownlint config does NOT mention MD043 at
+# any value including false — that config is merged over these and would silently
+# disable both contracts.
+
+- repo: https://github.com/python-jsonschema/check-jsonschema
+  rev: <pinned-version>
+  hooks:
+    - id: check-jsonschema
+      alias: plan-lanes
+      name: plan lane files match the schema
+      files: '^<PLAN_ZONE>/lanes/.*\.yml$'
+      args: ['--schemafile', '.markdownlint/../schema/plan-lane.schema.json']
+
+    - id: check-jsonschema
+      alias: plan-config
+      name: plan config matches the schema
+      files: '^<PLAN_ZONE>/config\.yml$'
+      args: ['--schemafile', '.markdownlint/../schema/plan-config.schema.json']
+
+- repo: https://github.com/DavidAnson/markdownlint-cli2
+  rev: <pinned-version>
+  hooks:
+    - id: markdownlint-cli2
+      alias: md-story
+      name: markdownlint (story heading shape)
+      files: '^<PLAN_ZONE>/stories/[^/]+\.md$'
+      args: ['--config', '.markdownlint/story.markdownlint-cli2.jsonc']
+
+    - id: markdownlint-cli2
+      alias: md-epic
+      name: markdownlint (epic heading shape)
+      files: '^<PLAN_ZONE>/epics/[^/]+\.md$'
+      args: ['--config', '.markdownlint/epic.markdownlint-cli2.jsonc']
+
+# pass_filenames: false is required because every rule this program has reads the
+# plan as a whole; handing it one changed path would let a story rename slip
+# through whenever the lane file happened not to be staged.
+#
+# The hook stays read-only. Never wire --rank-fix here: validation must remain
+# falsifiable, so a close ceremony runs the repair explicitly, before validating.
+- repo: local
+  hooks:
+    - id: check-plan
+      name: plan zone is coherent
+      entry: check-plan <PLAN_ZONE>
+      language: system
+      pass_filenames: false
+      files: '^<PLAN_ZONE>/'

@@ -1,0 +1,93 @@
+# Diagnostics
+
+Every mode `check-plan` has, every exit code it returns, and the three classes of thing it can say.
+Why the classes are split this way is [Validation](../explanation/validation.md).
+
+## Modes
+
+```bash
+check-plan <plan-dir>                # validate; writes nothing
+check-plan --rank-slots <plan-dir>   # report legal candidates per position; writes nothing
+check-plan --rank-fix <plan-dir>     # the one mode that writes
+check-plan --help                    # usage
+```
+
+The plan directory argument is required. There is no default, for the reason in
+[Config](./config.md).
+
+## Exit codes
+
+| Code | Meaning                         |
+| ---- | ------------------------------- |
+| `0`  | the command did what was asked  |
+| `1`  | a check did not hold            |
+| `2`  | the invocation itself was wrong |
+
+A warning never reaches an exit code.
+
+`plan` uses the same three codes, so a caller can branch on the difference between a failed check
+and a bad invocation without parsing output.
+
+## The three classes
+
+A failure names something the record cannot express correctly and no tool can decide: a dangling id,
+a missing story file, a story in `doing` whose dependency is open. It exits non-zero.
+
+A ranking failure names an order that contradicts the dependency graph. It also exits non-zero,
+because a record whose top contradicts its own edges misleads whoever reads it first.
+
+A warning names something the writer can repair on request. Today there are two: a close date out of
+sequence in `closed.yml`, and a missing `config.yml`. A warning reaches the reader and never reaches
+an exit code, because gating on a fact the tool can fix buys friction and no falsifiability.
+
+## What the default mode checks
+
+Cross-file facts only. One lane file's own shape is the schema's job, and neither reimplements the
+other's rules.
+
+- Every id is unique across every lane, and across stories and epics alike.
+- Every entry has one story file whose name matches, and every story file has one entry.
+- Every epic file is named `<id>-<slug>.md`, no two claim one id, and no epic id is also a story id.
+- Every `epic` field names a document that exists.
+- Every id in `needs` exists, no entry needs itself, and the graph is acyclic.
+- Nothing in `doing` or `review` has an open dependency or a blocking question.
+- A closed entry has an outcome and a close date; a non-closed entry has neither.
+- A `reshaped` entry names a `succeeded_by` that exists.
+- Every `Blocks:` line names at least one existing id, none already in a work lane, and at least one
+  still open.
+- Every question section has a `Blocks:` line.
+- Every `Amends` path is relative and resolves against the project root, in stories and epics alike.
+- A `story` or a `spike` has a fenced block under `Example`.
+- R1 and R2 hold: in `todo.yml` no ineligible entry sits above an eligible one, and in `backlog.yml`
+  and `todo.yml` no entry sits above an entry it needs.
+- `lane:` in each file matches the filename.
+
+It does not check `Governed by` paths. Adding that check is a new gate, not a path fix, and it has
+not been decided.
+
+## The writer's guarantees
+
+`--rank-fix` moves original line blocks. It never re-serialises YAML and never moves an entry
+between lanes.
+
+- Deterministic: the same input produces the same output.
+- Identity-preserving on legal input: a legal record comes out byte-identical, final newline
+  included or omitted as it was found.
+- Idempotent: a second run has nothing left to do.
+- Non-canonical: a different legal permutation is also a fixed point, so a legal order a person or an
+  agent chose is never disturbed.
+
+It refuses to write at all when any content check fails, or when the graph is cyclic. Never invoke it
+from a hook: validation must remain falsifiable, so a close ceremony runs the repair explicitly and
+then validates.
+
+## Runtime
+
+`check-plan` needs bash, coreutils, grep, sed, and awk. It shells out to nothing else — no `yq`, no
+`jq`, no Python — which is why the canonical YAML subset is narrow.
+
+An optional dependency may be declared by a later view, under the rule in
+[ADR-0012](../decisions/ADR-0012-a-program-may-declare-optional-runtime-dependencies.md): it must
+improve output and never gate it, and it owes a devShell entry, a probe with a version floor, and a
+declared fallback naming its degradation in one line. This document is the manifest those probes are
+listed in. Today the list is empty.

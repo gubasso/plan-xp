@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan config file",
+  "description": "Parameters a plan-zone tool needs and cannot infer from the record: where the zone sits inside its project, and the window velocity is summed over. Charter prose states the same cadence for a reader; this file is what a tool reads. Every key is required and none has a default, because a value guessed on a project's behalf is a value nobody wrote down.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["docs_root", "plan_zone", "iteration"],
+  "properties": {
+    "docs_root": {
+      "$ref": "#/$defs/relative_path",
+      "description": "Path from the project root to the project's documentation directory, relative and without a trailing slash. A project must have one; what it is called and how it is organised is the project's own affair. Common values are docs and _docs."
+    },
+    "plan_zone": {
+      "$ref": "#/$defs/relative_path",
+      "description": "Path from the documentation directory to this plan zone, relative and without a trailing slash. Together with docs_root it states how deep the zone sits, which is how a tool computes the project root that an outbound reference resolves against."
+    },
+    "iteration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "length_days"],
+      "description": "The window velocity is summed over. Changing either field restarts the series.",
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "date",
+          "description": "First day of the first iteration. Without an anchor a tool can only report rolling windows."
+        },
+        "length_days": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Iteration length in days. One cadence per project."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "relative_path": {
+      "type": "string",
+      "description": "One or more path segments joined by a single slash. Absolute paths are rejected because they resolve on one machine only; a trailing slash, an empty segment, and a . or .. segment are rejected because a path a tool joins to another must have exactly one spelling.",
+      "allOf": [
+        { "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$" },
+        { "not": { "pattern": "(^|/)[.][.]?(/|$)" } }
+      ]
+    }
+  }
+}

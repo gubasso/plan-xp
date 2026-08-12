@@ -1,0 +1,52 @@
+# CI for plan-xp.
+#
+# exobrain-tech, and any other consumer, tracks this repository's `develop`
+# branch through a flake input, so an unverified `develop` breaks a consumer
+# the moment it runs `nix flake update`. That is why every push to `develop`
+# runs the same surface a maintainer runs locally, and why the branch is
+# protected by this workflow rather than by convention.
+name: ci
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The flow diagnostics this project plans to build read repository
+          # history, so a shallow clone would make them silently wrong. Fetching
+          # everything here keeps that option open and costs little at this size.
+          fetch-depth: 0
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      # The flake check is the package's own gate and runs in a sandbox, so it
+      # proves the derivation builds as well as that the checks pass.
+      - name: nix flake check
+        run: nix flake check --print-build-logs
+
+      # The devShell surface is what a contributor actually runs, so CI runs it
+      # too rather than trusting the two to stay aligned.
+      - name: just check
+        run: nix develop --command just check
+
+      - name: staged install and uninstall
+        run: |
+          staging="$(mktemp -d)"
+          nix develop --command make install DESTDIR="$staging" PREFIX=/usr/local
+          test -x "$staging/usr/local/bin/plan"
+          nix develop --command make uninstall DESTDIR="$staging" PREFIX=/usr/local
+          test ! -e "$staging/usr/local/bin/plan"

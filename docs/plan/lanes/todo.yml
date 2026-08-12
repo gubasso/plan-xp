@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
+lane: todo
+stories:
+
+  - id: "003"
+    slug: share-the-record-parser
+    type: spike
+    points: 1
+    needs: []
+    epic: "001"
+
+  - id: "004"
+    slug: plan-next-and-validate
+    type: story
+    points: 2
+    needs: ["003"]
+    epic: "001"

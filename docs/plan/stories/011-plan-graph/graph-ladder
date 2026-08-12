@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Measured prototype for `plan graph`. Evidence, not a shipped program: it is not
+# in bin/, not installed by the Makefile, and not on any PATH.
+#
+# Draws the record's dependency graph as a ladder: one row per story, one column
+# per open edge, corners in box-drawing characters. Nothing outside the declared
+# runtime (bash, coreutils, awk) is called.
+#
+# It was written against a counterpart that rendered the same frame through d2.
+# The comparison is what declined d2, and the numbers survive in
+# `docs/explanation/terminal-rendering.md`. Story 011 rewrites this into the
+# program; this file is deleted with the story that replaces it.
+#
+# Usage: graph-ladder [PLAN_DIR]
+
+set -euo pipefail
+
+plan_dir="${1:-$(dirname "$0")/../plan}"
+
+# --- fail fast -------------------------------------------------------------
+die() { printf 'graph-ladder: %s\n' "$1" >&2; exit "${2:-1}"; }
+
+[ -d "$plan_dir/lanes" ] || die "no lane directory at $plan_dir/lanes" 2
+command -v awk >/dev/null || die "awk is not on PATH" 3
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+  *UTF-8* | *utf8*) ;;
+  *) die "locale is not UTF-8; box-drawing characters would misalign" 3 ;;
+esac
+
+# --- read the record -------------------------------------------------------
+records="$(
+  awk '
+    /^  - id:/       { id = $3; gsub(/"/, "", id); order[++n] = id; slug[id] = ""; need[id] = "" }
+    /^    slug:/     { slug[id] = $2 }
+    /^    points:/   { pts[id] = $2 }
+    /^    needs:/    { s = $0; sub(/^ *needs: */, "", s); gsub(/[][",]/, " ", s); need[id] = s }
+    END {
+      for (i = 1; i <= n; i++) {
+        id = order[i]; g = need[id]
+        gsub(/  +/, " ", g); sub(/^ /, "", g); sub(/ $/, "", g)
+        printf "%s\t%s\t%s\t%s\n", id, slug[id], g, pts[id]
+      }
+    }
+  ' "$plan_dir"/lanes/*.yml
+)"
+
+[ -n "$records" ] || die "no stories found in $plan_dir/lanes" 2
+
+# --- rank, then sort by rank and id ---------------------------------------
+ranked="$(
+  printf '%s\n' "$records" | awk -F'\t' '
+    { n++; id[n] = $1; slug[n] = $2; need[n] = $3 }
+    END {
+      for (pass = 1; pass <= n; pass++) {
+        changed = 0
+        for (i = 1; i <= n; i++) {
+          m = 0; split(need[i], p, " ")
+          for (j in p) if (p[j] != "" && rank[p[j]] + 1 > m) m = rank[p[j]] + 1
+          if (m != rank[id[i]]) { rank[id[i]] = m; changed = 1 }
+        }
+        if (!changed) break
+      }
+      if (changed) { print "CYCLE" > "/dev/stderr"; exit 1 }
+      for (i = 1; i <= n; i++) printf "%02d\t%s\t%s\t%s\n", rank[id[i]], id[i], slug[i], need[i]
+    }
+  ' | sort -t"$(printf '\t')" -k1,1 -k2,2
+)"
+
+# --- frame -----------------------------------------------------------------
+total_pts="$(printf '%s\n' "$records" | awk -F'\t' '{ s += $4 } END { print s + 0 }')"
+count="$(printf '%s\n' "$records" | wc -l)"
+
+printf 'plan graph · %s stories · %s points · renderer: ladder (shell only)\n' "$count" "$total_pts"
+printf '%s\n' "$(printf '─%.0s' $(seq 1 68))"
+
+# --- body: the ladder ------------------------------------------------------
+printf '%s\n' "$ranked" | awk -F'\t' '
+  { n++; id[n] = $2; slug[n] = $3
+    split($4, p, " "); np[n] = 0
+    for (i in p) if (p[i] != "") { np[n]++; par[n, np[n]] = p[i]; remaining[p[i]]++ } }
+
+  function glyph(u, d, l, r) {
+    if (u && d && l && r) return "┼"
+    if (u && d && r)      return "├"
+    if (u && d && l)      return "┤"
+    if (u && d)           return "│"
+    if (d && l && r)      return "┬"
+    if (u && l && r)      return "┴"
+    if (d && r)           return "┌"
+    if (d && l)           return "┐"
+    if (u && r)           return "└"
+    if (u && l)           return "┘"
+    if (l || r)           return "─"
+    return " "
+  }
+
+  function emit(s) { row[++rows] = s; if (length(s) > widest) widest = length(s) }
+
+  END {
+    for (k = 1; k <= n; k++) {
+      delete part; lo = -1; hi = -1; c = -1
+
+      # reuse the leftmost parent lane that closes on this row, else open one
+      for (j = 1; j <= np[k]; j++)
+        if (remaining[par[k, j]] == 1 && (c < 0 || lane[par[k, j]] < c)) c = lane[par[k, j]]
+      if (c < 0) { c = 0; while (busy[c]) c++ }
+
+      if (np[k] > 0) {
+        for (j = 1; j <= np[k]; j++) part[lane[par[k, j]]] = 1
+        part[c] = 1
+        for (x in part) { if (lo < 0 || x + 0 < lo) lo = x + 0; if (x + 0 > hi) hi = x + 0 }
+
+        maxl = hi
+        for (x = 0; x <= 64; x++) if (busy[x] && x > maxl) maxl = x
+        for (x = 0; x <= maxl; x++) up[x] = busy[x] ? 1 : 0
+
+        for (j = 1; j <= np[k]; j++) {
+          remaining[par[k, j]]--
+          if (remaining[par[k, j]] == 0 && lane[par[k, j]] != c) busy[lane[par[k, j]]] = 0
+        }
+        busy[c] = 1
+
+        line = ""
+        for (x = 0; x <= maxl; x++) {
+          line = line glyph(up[x], busy[x] ? 1 : 0, (x > lo && x <= hi), (x >= lo && x < hi))
+          if (x < maxl) line = line ((x >= lo && x < hi) ? "─" : " ")
+        }
+        emit(line)
+      } else busy[c] = 1
+
+      lane[id[k]] = c
+      maxl = 0
+      for (x = 0; x <= 64; x++) if (busy[x]) maxl = x
+      line = ""
+      for (x = 0; x <= maxl; x++) {
+        line = line (x == c ? (np[k] ? "●" : "◇") : (busy[x] ? "│" : " "))
+        if (x < maxl) line = line " "
+      }
+      emit(line)
+      label[rows] = sprintf("%s  %s", id[k], slug[k])
+      if (remaining[id[k]] == 0) busy[c] = 0
+    }
+
+    for (i = 1; i <= rows; i++) {
+      if (label[i] == "") { print row[i]; continue }
+      s = row[i]; pad = widest - length(s)
+      while (pad-- > 0) s = s " "
+      print s "   " label[i]
+    }
+  }
+'
+
+# --- question edges and ready set -----------------------------------------
+if [ -f "$plan_dir/open-questions.md" ]; then
+  echo
+  echo "blocked by an open question"
+  awk '
+    /^## Q-/    { q = $2 }
+    /^Blocks:/  { s = $0; sub(/^Blocks: */, "", s); sub(/ .*/, "", s); sub(/,$/, "", s)
+                  printf "  %s ⇢ %s\n", q, s }
+  ' "$plan_dir/open-questions.md"
+fi
+
+echo
+echo "ready to start (◇ — nothing above it)"
+printf '%s\n' "$ranked" | awk -F'\t' '$4 == "" { printf "  %s  %s\n", $2, $3 }'

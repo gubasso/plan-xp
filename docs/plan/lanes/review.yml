@@ -1,0 +1,3 @@
+# yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
+lane: review
+stories: []
