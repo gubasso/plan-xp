@@ -93,5 +93,4 @@ an environment missing all of them still renders every panel.
 
 ## Revisions
 
-- Inherited from draft id 020. Its `Amends` on the tooling-root decision is gone: that decision was
-  deleted before this record was created, and ADR-0012 now states its own base runtime inline.
+None.

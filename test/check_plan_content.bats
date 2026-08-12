@@ -44,10 +44,9 @@ setup() {
   assert_success
 }
 
-# Re-grounded. This case once passed only because the project root was guessed
-# two levels up and happened to land on a directory holding the named file. It
-# now asserts what it was always about: an absolute path resolves on one machine
-# only, so it is rejected even when the file it names is present.
+# The rejection is on the path's shape, before any resolution: an absolute path
+# resolves on one machine only, so it fails even when the file it names is
+# present here.
 @test "amendsabs: an absolute Amends path is rejected on its shape alone" {
   zone="$(copy_fixture amendsabs)"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
@@ -56,6 +55,36 @@ setup() {
   run "$CHECK" "$zone"
   assert_failure
   assert_output --partial 'must be project-relative, not absolute'
+}
+
+# Relative is not the same as inside. The project root is computed by stripping
+# the declared suffix, and a `..` segment walks straight back out of it — which
+# would let the linter certify an outbound reference into a sibling repository,
+# something the method has no expression for at all.
+@test "amendsescape: an Amends path that climbs out of the project is rejected" {
+  zone="$(copy_fixture amendsescape)"
+  outside="$(dirname "$(project_of "$zone")")/outside.md"
+  printf 'not part of the project\n' > "$outside"
+  assert_file_exist "$outside"
+  replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
+    '- `../outside.md` — the claim'
+  run "$CHECK" "$zone"
+  assert_failure
+  assert_output --partial 'must stay inside the project'
+}
+
+# The same escape spelled so that it passes a naive leading-dot-dot check, and an
+# epic held to the story's rule. The name carries no backticks: bats evaluates a
+# test name as a string, and a backtick pair in one runs as a command.
+@test "amendsescapemid: a parent segment anywhere in an Amends path is rejected" {
+  zone="$(copy_fixture amendsescapemid)"
+  outside="$(dirname "$(project_of "$zone")")/outside.md"
+  printf 'not part of the project\n' > "$outside"
+  replace_section "$zone/epics/014-session-hardening.md" '## Amends' \
+    '- `docs/../../outside.md` — the claim'
+  run "$CHECK" "$zone"
+  assert_failure
+  assert_output --partial 'must stay inside the project'
 }
 
 @test "amendsmissing: a relative Amends path that does not resolve is rejected" {
@@ -144,9 +173,9 @@ setup() {
   assert_failure
 }
 
-# Re-grounded. The path it names is under the fixture project's own tree and
-# assumes nothing about which kind of document would have lived there, which is
-# the point: plan-xp checks that a path resolves and nothing else.
+# The path it names is under the fixture project's own tree and assumes nothing
+# about which kind of document would have lived there, which is the point: what
+# is checked is that a path resolves, and nothing else about it.
 @test "epicamends: an epic's Amends paths are held to the story's check" {
   zone="$(copy_fixture epicamends)"
   replace_section "$zone/epics/014-session-hardening.md" '## Amends' \

@@ -75,4 +75,4 @@ the question.
 
 ## Revisions
 
-- Inherited from draft id 008.
+None.

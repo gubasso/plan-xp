@@ -84,4 +84,4 @@ against the verb rather than against the removed program.
 
 ## Revisions
 
-- Inherited from draft id 016.
+None.

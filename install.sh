@@ -46,9 +46,17 @@ USAGE
 
   plan_xp::info "installing plan-xp $(plan_xp::version) to ${DESTDIR}${PREFIX}"
 
-  if [ -e "${DESTDIR}${BINDIR}/plan" ] && [ "$force" -eq 0 ] && [ ! -f "$MANIFEST" ]; then
-    plan_xp::die 1 \
-      "${DESTDIR}${BINDIR}/plan exists and no manifest of ours claims it; re-run with --force to overwrite"
+  # Every destination in a shared directory is checked, not just the command.
+  # Guarding one path while writing four is an ownership claim the installer
+  # cannot keep: a prefix holding a foreign check-plan, completion, or man page
+  # but no `plan` would pass a single-path guard and be overwritten anyway.
+  if [ "$force" -eq 0 ] && [ ! -f "$MANIFEST" ]; then
+    local target
+    while IFS= read -r target; do
+      [ -e "${DESTDIR}${target}" ] || continue
+      plan_xp::die 1 \
+        "${DESTDIR}${target} exists and no manifest of ours claims it; re-run with --force to overwrite"
+    done < <(plan_xp::shared_targets)
   fi
 
   plan_xp::mkdirs

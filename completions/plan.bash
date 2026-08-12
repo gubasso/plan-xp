@@ -9,8 +9,8 @@ _plan_completions() {
   prev="${COMP_WORDS[COMP_CWORD - 1]}"
 
   if [ "$COMP_CWORD" -eq 1 ]; then
-    verbs="$(plan help 2> /dev/null |
-      awk '/^commands in this build:/ { grab = 1; next }
+    verbs="$(plan help 2>/dev/null \
+      | awk '/^commands in this build:/ { grab = 1; next }
            grab && /^$/ { exit }
            grab { print $1 }')"
     mapfile -t COMPREPLY < <(compgen -W "$verbs --help --version" -- "$cur")

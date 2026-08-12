@@ -17,6 +17,8 @@ Owners: [Stories and estimation](../explanation/stories-and-estimation.md) and
 - [ ] Every fixed heading is present, and a story or spike carries an Example fence.
 - [ ] The Example demonstrates concrete reader-side behaviour. No gate on its quality.
 - [ ] Prose describes the change; durable facts live at their owners. No gate on leanness.
+- [ ] No sentence narrates history: no `formerly`, no `used to`, no `this replaces`, no provenance
+      note. A decision record and this story's own `Revisions` are the only homes for it. No gate.
 - [ ] Source references state their claims and link to anchors rather than to line coordinates.
 - [ ] `Governed by` names individual sources; `Amends` names the documents the session must change.
 - [ ] Acceptance assertions name tests, tasks are a checklist, and every known trap has an escape.

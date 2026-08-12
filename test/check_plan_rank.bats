@@ -119,6 +119,31 @@ setup() {
   diff -u "$BATS_TEST_TMPDIR/closed.once" "$zone/lanes/closed.yml"
 }
 
+# The writer's temporary file is the one piece of state it creates, and it sits
+# beside the lane it repairs rather than in TMPDIR. A run that dies after mktemp
+# must not leave a `.rank.*` behind: an unexplained file in the user's record
+# directory is partial repair state presented as part of the record.
+#
+# The failure is forced rather than raced. `mv` is shadowed by a shim that fails,
+# so the writer dies at a known point with the temporary file already written,
+# which is exactly the window the trap exists to cover.
+@test "ranktmp: an interrupted repair leaves no temporary file in the record" {
+  zone="$(copy_fixture ranktmp)"
+  make_todo_illegal "$zone/lanes/todo.yml"
+
+  local shim="$BATS_TEST_TMPDIR/shim"
+  mkdir -p "$shim"
+  printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$shim/mv"
+  chmod +x "$shim/mv"
+
+  run env PATH="$shim:$PATH" "$CHECK" --rank-fix "$zone"
+  assert_failure
+
+  run find "$zone/lanes" -name '*.rank.*'
+  assert_success
+  assert_output ''
+}
+
 @test "closedidentity: an already-ordered log is a fixed point" {
   zone="$(copy_fixture closedidentity)"
   close_review "$zone" 2026-08-15

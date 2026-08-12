@@ -40,6 +40,23 @@ the `flake.nix` devShell. An artifact asserted in prose and not gated reads as v
 The dogfooding case is part of this: this project's own `docs/plan/` must pass this project's own
 linter, and that is a hook.
 
+## Non-negotiable: no document narrates its own history
+
+A file states what is true now. It never narrates how it got that way — no `formerly`, no
+`used to`, no `this replaces`, no `inherited from`, no patch-series markers on the code a change
+touched, and no note explaining why something is absent. A reader arriving today has no idea what
+yesterday looked like, and telling them costs a sentence they cannot act on.
+
+The test: delete the clause. If nothing a reader can act on disappeared, it was archaeology.
+
+Two homes are exempt, because holding history is their entire job. A decision record says why one
+option was chosen over others at the time, and is frozen once accepted. A story's `Revisions` section
+records changes to the agreement made after that story's own work began — not where the story came
+from. Git history holds the rest, and holds it better.
+
+This binds every change, including the one that removes something: a deletion leaves no trace in
+prose, only in the log.
+
 ## Non-negotiable: no document indexes the filesystem
 
 A list, a table, or a tree earns its place by what its entries teach — what a directory reserves,

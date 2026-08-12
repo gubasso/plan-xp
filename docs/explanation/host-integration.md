@@ -19,11 +19,9 @@ What kind of document each of those is — a decision record, a reference page, 
 a plain file of prose — is your project's choice, made by the people and agents who know it. The
 only thing checked is that the path resolves.
 
-This is a deliberate narrowing. An earlier version of this method fixed those documents at
-`docs/reference/<capability>.md`, organised by observable capability. Inside the one repository that
-grew the method, that assumption was free. Shipped as a tool it becomes a hidden requirement to
-adopt an entire documentation methodology in order to use a planning linter, which is a much larger
-ask than the tool has any right to make.
+The narrowing is deliberate. Fixing those documents at a path of this tool's choosing would make
+adopting an entire documentation methodology a precondition for using a planning linter, which is a
+much larger ask than the tool has any right to make.
 
 ## The project root, and how it is found
 
@@ -46,15 +44,13 @@ declared:   _docs/plan
 root:       /srv/my-project
 ```
 
-This works at any depth and under any documentation-directory name. It replaces an earlier
-mechanism that stripped exactly two path components, which is correct only for a zone exactly two
-directories deep and silently wrong for every other one. Silently wrong is the operative word: the
-old failure surfaced as an outbound reference that did not resolve, which reads as a broken
-reference rather than as a misconfigured root.
+This works at any depth and under any documentation-directory name. The alternative — assuming the
+zone sits exactly two directories down — is correct for one common layout and silently wrong for
+every other, and silently wrong is the operative word: it surfaces as an outbound reference that
+does not resolve, which reads as a broken reference rather than as a misconfigured root.
 
-When no config file is present the two-level guess is still taken, and announced as a warning naming
-the degradation. That keeps a record written before the keys existed working, rather than breaking
-it to enforce a setting.
+When no config file is present that two-level assumption is taken anyway, and announced as a warning
+naming the degradation. A record with no config still validates; it is told what was guessed.
 
 ## The two directions
 

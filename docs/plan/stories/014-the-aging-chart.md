@@ -73,4 +73,4 @@ The chart draws the ages 013 measures, marks with a glyph, and stays readable wh
 
 ## Revisions
 
-- Inherited from draft id 022.
+None.

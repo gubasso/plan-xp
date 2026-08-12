@@ -3,10 +3,10 @@
 The constraints every panel this project plans to draw has to satisfy, and the measured evidence
 behind them. It exists so a renderer story starts from a decision rather than from a survey.
 
-This is a self-contained subset. The full survey — the complete catalogue, the rejected tools, the
-naming traps, and the rasterisation finding — lives in a knowledge base and is
+Everything a story here needs is below. A wider survey of the same ground — the full catalogue, the
+rejected tools, the naming traps, and the rasterisation finding — is
 [further reading](https://github.com/gubasso/exobrain-tech/blob/main/programming/cli-design/13-terminal-output-toolbox.md),
-never a prerequisite. Everything a story here needs is restated below.
+never a prerequisite.
 
 Measured on 2026-08-11 against nixpkgs unstable, by running each tool rather than by reading its
 README. The figures are dated evidence, not a package index; the verdicts outlive them, and a story
@@ -104,7 +104,7 @@ What it gives up is honest. It routes nothing, minimises no crossings, and canno
 which edges exist rather than showing their shape. About sixty lines of `awk`: rank each node,
 allocate a lane per open edge, and pick each junction glyph from four bits of up, down, left, right.
 
-A runnable prototype is kept beside the story that will rewrite it, at
+A runnable prototype sits beside the story that will rewrite it, at
 [`stories/011-plan-graph/graph-ladder`](../plan/stories/011-plan-graph/graph-ladder). It is evidence,
 not a shipped program: it is not in `bin/`, not installed, and not on any PATH.
 

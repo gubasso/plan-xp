@@ -74,7 +74,7 @@ never gates. Whatever 003 decides about the parser, both verbs read the record t
 - `validate` exits 1 on a record the linter rejects — `plan_validate::propagates_failure`.
 - `validate` reports a skipped schema check rather than passing silently —
   `plan_validate::reports_missing_checker`.
-- `plan help` lists both and no longer lists them as unimplemented — `plan_cli::help_matches_build`.
+- `plan help` lists both, and neither appears in the unimplemented set — `plan_cli::help_matches_build`.
 
 ## Tasks
 
@@ -97,4 +97,4 @@ worked example, and `validate` distinguishes a failure from a skipped check.
 
 ## Revisions
 
-- Inherited from draft id 009.
+None.

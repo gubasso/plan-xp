@@ -30,8 +30,8 @@ case "${1:-}" in
     ;;
 esac
 
-# E1. No default. A built-in layout guess here would be this program asserting a
-# directory shape it has no business asserting, and this was the last one left.
+# No default. A built-in layout guess here would be this program asserting a
+# directory shape it has no business asserting.
 if [ "${1:-}" = "" ]; then
   printf 'usage: check-plan [--rank-fix|--rank-slots] PLAN_DIR\n' >&2
   exit 2
@@ -67,10 +67,9 @@ warn() { # warn <location> <message>
   exit 1
 }
 
-# E2. Two scalars out of config.yml, in the same canonical flat subset the lane
-# parser already accepts. It deliberately reads nothing else: growing this into
-# a general YAML reader would quietly become the shared-parser work that is a
-# separate spike, and would put a second parser in a program that has one.
+# Two scalars out of config.yml, in the same canonical flat subset the lane
+# parser accepts. It deliberately reads nothing else: growing this into a
+# general YAML reader would put a second parser in a program that has one.
 read_config() { # read_config <key> -> value, empty when absent
   local key="$1" file="$PLAN_DIR/config.yml"
   [ -f "$file" ] || return 0
@@ -88,13 +87,13 @@ read_config() { # read_config <key> -> value, empty when absent
   ' "$file"
 }
 
-# E3. The project root is what an outbound reference resolves against. The two
+# The project root is what an outbound reference resolves against. The two
 # config keys state the zone's own depth, so stripping <docs_root>/<plan_zone>
 # from the tail of the given directory names the root exactly, at any depth and
-# under any docs-directory name. Without a config file the depth is guessed at
-# two levels, which is right only for a zone exactly two directories deep, so
-# the guess is announced rather than made silently. A missing config file is not a
-# failure here: making it one is a separate, recorded decision.
+# under any docs-directory name. Without a config file the depth is assumed to be
+# two levels, which is right only for a zone exactly two directories deep, so the
+# assumption is announced rather than made silently. A missing config file is not
+# a failure here: making it one is a separate, recorded decision.
 DOCS_ROOT="$(read_config docs_root)"
 PLAN_ZONE="$(read_config plan_zone)"
 if [ -n "$DOCS_ROOT" ] && [ -n "$PLAN_ZONE" ]; then
@@ -226,6 +225,16 @@ check_amends() { # check_amends <document>
     case "$path" in
       /*)
         fail "$doc:$ln" "Amends path must be project-relative, not absolute: $path"
+        continue
+        ;;
+      # A relative path that resolves is not yet a path inside the project. A
+      # `..` segment escapes the computed root, and the escape certifies a
+      # reference the method has no expression for: paths are project-relative
+      # by construction, so a sibling repository cannot be named. `.` is barred
+      # with it because a non-canonical path is the shape that hides the other.
+      . | .. | ./* | ../* | */./* | */../* | */. | */..)
+        fail "$doc:$ln" \
+          "Amends path must stay inside the project, without '.' or '..' segments: $path"
         continue
         ;;
     esac
@@ -514,10 +523,21 @@ desired_lane_order() { # desired_lane_order <lane>
   fi
 }
 
+# The writer's only temporary state. It is a file beside the lane it repairs, so
+# an interrupted run that left it there would put an unexplained `.rank.*` in the
+# user's record directory. The trap names whatever is live now, and the writer
+# clears it the moment the file is moved into place or removed.
+RANK_TMP=""
+drop_rank_tmp() {
+  [ -z "$RANK_TMP" ] || rm -f -- "$RANK_TMP"
+  RANK_TMP=""
+}
+trap drop_rank_tmp EXIT INT TERM
+
 rewrite_lane() { # rewrite_lane <lane> <ordered ids...>
   local lane="$1"
   shift
-  local file="$LANE_DIR/$lane.yml" line current="" id
+  local file="$LANE_DIR/$lane.yml" line current="" id tmp
   local -a header=()
   declare -A blocks=()
   while IFS= read -r line || [ -n "$line" ]; do
@@ -531,12 +551,14 @@ rewrite_lane() { # rewrite_lane <lane> <ordered ids...>
     fi
   done <"$file"
   tmp="$(mktemp "${file}.rank.XXXXXX")"
+  RANK_TMP="$tmp"
   for line in "${header[@]}"; do printf '%s\n' "$line" >>"$tmp"; done
   for id in "$@"; do printf '%s' "${blocks[$id]}" >>"$tmp"; done
   # Capture restores the final newline the read loop consumed; a source file
   # without one must stay without one, or legal input is not byte-identical.
   if [ -n "$(tail -c 1 "$file")" ]; then truncate -s -1 "$tmp"; fi
   if ! cmp -s "$file" "$tmp"; then mv "$tmp" "$file"; else rm "$tmp"; fi
+  RANK_TMP=""
 }
 
 report_slots() { # report_slots <lane>

@@ -43,6 +43,25 @@ plan_xp::resolve_paths() {
   MANIFEST="${DESTDIR}${DATADIR}/install-manifest.txt"
 }
 
+# Every destination that lands in a directory shared with the rest of the system.
+# bin/, man1/, and the bash-completion directory hold other projects' files, so a
+# path there that already exists may not be ours. The rest of what is installed
+# goes under a directory namespaced by the project name, which this project owns
+# whole. The installer's ownership guard and the manifest both read this list, so
+# a new shared destination cannot be added to one and missed by the other.
+plan_xp::shared_targets() {
+  printf '%s\n' \
+    "$BINDIR/$PROGRAM" \
+    "$BINDIR/check-plan" \
+    "$MAN1DIR/$PROGRAM.1" \
+    "$COMPLETIONDIR/$PROGRAM"
+}
+
+# Set by plan_xp::install_files. The man page is generated, so a checkout that
+# never built it and has no scdoc installs no man page — and the manifest must
+# then not claim one, or the uninstall deletes a stranger's plan.1.
+MAN_INSTALLED=0
+
 plan_xp::require_source_tree() {
   local required=(
     "$SOURCE_DIR/bin/$PROGRAM"
@@ -89,8 +108,10 @@ plan_xp::install_files() {
   # built it should say so rather than silently ship no documentation.
   if [ -f "$SOURCE_DIR/man/$PROGRAM.1" ]; then
     install -m 0644 "$SOURCE_DIR/man/$PROGRAM.1" "${DESTDIR}${MAN1DIR}/$PROGRAM.1"
+    MAN_INSTALLED=1
   elif command -v scdoc >/dev/null 2>&1; then
     scdoc <"$SOURCE_DIR/man/$PROGRAM.1.scd" >"${DESTDIR}${MAN1DIR}/$PROGRAM.1"
+    MAN_INSTALLED=1
   else
     plan_xp::warn "no man/$PROGRAM.1 and no scdoc on PATH; the man page was not installed"
   fi
@@ -105,7 +126,7 @@ plan_xp::write_manifest() {
   {
     printf '%s\n' "$BINDIR/$PROGRAM"
     printf '%s\n' "$BINDIR/check-plan"
-    printf '%s\n' "$MAN1DIR/$PROGRAM.1"
+    [ "$MAN_INSTALLED" -eq 0 ] || printf '%s\n' "$MAN1DIR/$PROGRAM.1"
     printf '%s\n' "$COMPLETIONDIR/$PROGRAM"
     printf '%s\n' "$LIBDIR"
     printf '%s\n' "$(dirname "$LIBEXECDIR")"

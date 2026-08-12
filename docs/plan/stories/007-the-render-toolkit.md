@@ -95,4 +95,4 @@ Every panel in 009, 010, 012, and 015 draws through these, and no panel contains
 
 ## Revisions
 
-- Inherited from draft id 019.
+None.

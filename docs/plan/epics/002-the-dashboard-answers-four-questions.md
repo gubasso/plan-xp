@@ -27,8 +27,8 @@ computed by the verb that owns it.
 
 ## Out of scope
 
-- Grouping the panels by the program's shape rather than by the reader's question. That grouping was
-  tried first and is what this end state replaces.
+- Grouping the panels by the program's shape rather than by the reader's question. A page is a
+  question a reader has, never a list of what a verb happens to produce.
 - A fifth page. Four questions, and a fifth needs its own reason.
 - Any panel that computes. Composition is the whole design.
 - A rendering target other than the terminal.
@@ -58,10 +58,4 @@ tools absent and the escapes stripped.
 
 ## Revisions
 
-- Created from the draft's own pages specification, which listed the four pages, their indicators,
-  seven indicators with no owner, and five unresolved items. The seven ownerless indicators are
-  recorded against the story that would extend to carry each; the five unresolved items are the
-  bars above and the notes here rather than open questions, because none blocks a story that exists
-  today: truncation has no rule, delegation versus width is undecided, work-in-progress limits have
-  no owner, colour suppression through a delegated call is unspecified, and exit codes stop at the
-  empty record.
+None.

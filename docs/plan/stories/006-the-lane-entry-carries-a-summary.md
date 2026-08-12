@@ -91,4 +91,4 @@ are proven by three cases rather than asserted.
 
 ## Revisions
 
-- Inherited from draft id 017.
+None.

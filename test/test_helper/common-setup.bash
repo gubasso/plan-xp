@@ -89,6 +89,37 @@ close_review() { # close_review <zone> <date>
 EOF
 }
 
+# A source tree the installer accepts, without the repository around it. The
+# installer branches on what the tree holds, so a test that needs a tree missing
+# one file copies this and removes it rather than mutating the checkout.
+source_copy() { # source_copy <destination>
+  local dest="$1" entry
+  mkdir -p "$dest"
+  for entry in install.sh uninstall.sh install-common.sh VERSION \
+    bin lib libexec share completions man; do
+    cp -R "$PROJECT_DIR/$entry" "$dest/"
+  done
+}
+
+# PATH with every directory providing the named command removed, so a test can
+# reach the branch a tool's absence selects. Filtering the entry is the only way
+# to hide a command: a shim placed in front is still a command that resolves.
+path_without() { # path_without <command> -> <path>
+  local drop="$1" dir out="" resolved
+  resolved="$(command -v "$drop" 2> /dev/null || true)"
+  [ -n "$resolved" ] || {
+    printf '%s\n' "$PATH"
+    return 0
+  }
+  resolved="$(cd -P "$(dirname "$resolved")" && pwd)"
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    [ "$(cd -P "$dir" 2> /dev/null && pwd)" = "$resolved" ] && continue
+    out="${out:+$out:}$dir"
+  done < <(printf '%s\n' "${PATH//:/$'\n'}")
+  printf '%s\n' "$out"
+}
+
 first_id() { # first_id <lane file>
   grep -m1 '^[[:space:]]*-[[:space:]]*id:' "$1" | tr -dc '0-9'
 }

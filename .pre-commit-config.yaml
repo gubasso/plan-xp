@@ -17,9 +17,6 @@
 #   (`direnv allow`, or `nix develop --command ...` when non-interactive) before
 #   running them. Adding another such hook means adding its package to the
 #   devShell in the same change.
-#
-# Hook versions are deliberately the same pins exobrain-tech proved in use, so
-# the two repositories stay on one set of versions rather than drifting apart.
 
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
@@ -137,12 +134,19 @@ repos:
         args: ['--config', 'lychee.toml', '--no-progress', '.']
         pass_filenames: false
 
-  # --- Commit message shape ---
-  - repo: local
+  # --- Commit message: Conventional Commits (single source: committed.toml) ---
+  #
+  # `language: system` for the same reason as typos above — the upstream hook is
+  # `language: python` over a prebuilt binary wheel that cannot exec on a Nix
+  # host. flake.nix supplies the binary. The entry and its args (`--fixup --wip
+  # --commit-file`) still come from the upstream hook definition, and they have
+  # to: `committed` reads a positional argument as a revision specifier, so a
+  # hand-rolled local entry hands it the message path and it fails parsing a
+  # revspec. Only the environment is overridden here.
+  - repo: https://github.com/crate-ci/committed
+    rev: v1.1.11
     hooks:
       - id: committed
-        name: committed (conventional commits)
-        entry: committed
         language: system
         stages: [commit-msg]
 
@@ -156,14 +160,14 @@ repos:
         name: shellcheck (every shipped shell file)
         entry: shellcheck
         language: system
-        files: '^(bin/(plan|check-plan)|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|docs/plan/stories/011-plan-graph/graph-ladder)$'
+        files: '^(bin/(plan|check-plan)|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|completions/plan\.bash|docs/plan/stories/011-plan-graph/graph-ladder)$'
         pass_filenames: true
 
       - id: shfmt
         name: shfmt (canonical shell formatting)
         entry: shfmt -d -i 2 -ci -bn -s
         language: system
-        files: '^(bin/(plan|check-plan)|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh)$'
+        files: '^(bin/(plan|check-plan)|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|completions/plan\.bash)$'
         pass_filenames: true
 
   # --- Shipped schemas and every record they govern ---

@@ -85,4 +85,4 @@ affects an exit code.
 
 ## Revisions
 
-- Inherited from draft id 013.
+None.

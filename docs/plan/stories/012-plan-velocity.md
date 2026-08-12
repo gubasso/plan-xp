@@ -79,4 +79,4 @@ Velocity is answerable for any record that validates, and the two dependency pat
 
 ## Revisions
 
-- Inherited from draft id 012.
+None.

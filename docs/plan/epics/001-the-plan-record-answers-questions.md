@@ -72,6 +72,4 @@ optional tools absent and the escapes stripped.
 
 ## Revisions
 
-- Inherited from draft epic id 002. Its `Out of scope` lost one bar — a second program cannot be
-  built here, so there is nothing to forbid — and its `Governed by` now names four subsystem pages
-  instead of eleven records, which is what a subsystem page is for.
+None.

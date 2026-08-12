@@ -78,4 +78,4 @@ inside a dashboard panel.
 
 ## Revisions
 
-- Inherited from draft id 018.
+None.

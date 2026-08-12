@@ -3,7 +3,7 @@
 ## Goal
 
 A plan zone that passes `validate` always has a declared project root and a velocity anchor, because
-the file carrying both is no longer optional.
+the file carrying both is required.
 
 ## Example
 
@@ -87,5 +87,4 @@ document describes a guessed project root.
 
 ## Revisions
 
-- Inherited from draft id 015. Its scope grew: the draft required only the iteration anchor, and the
-  two path keys did not exist when it was written.
+None.

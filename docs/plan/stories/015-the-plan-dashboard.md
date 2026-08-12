@@ -80,5 +80,4 @@ written.
 
 ## Revisions
 
-- Inherited from draft id 014. The four-page grouping it composes came from the draft's own pages
-  specification, which is now this story's epic.
+None.

@@ -52,13 +52,21 @@ test-schema:
         share/init/config.yml \
         docs/plan/config.yml
 
-#   3. every shipped shell file is shellcheck-clean and canonically formatted
+#   3. every shipped shell file is shellcheck-clean and canonically formatted.
+#      The installers and the completion are shipped files too: the completion is
+#      installed onto the user's system and the installer pair is how a non-Nix
+#      user gets the program at all. This list matches the `files:` pattern of the
+#      shellcheck and shfmt hooks, because a case narrower than its hook is a gate
+#      that passes in CI and fails on commit.
 test-shell:
     nix develop --command shellcheck bin/plan bin/check-plan lib/helpers.sh \
         lib/loader.sh lib/core.sh libexec/commands/cmd_help.sh \
         libexec/commands/cmd_version.sh \
+        install.sh uninstall.sh install-common.sh \
+        completions/plan.bash \
         docs/plan/stories/011-plan-graph/graph-ladder
-    nix develop --command shfmt -d -i 2 -ci -bn -s bin lib libexec
+    nix develop --command shfmt -d -i 2 -ci -bn -s bin lib libexec \
+        install.sh uninstall.sh install-common.sh completions/plan.bash
 
 #   4. the linter accepts the worked example, and this project's own plan zone
 #      passes the linter this project ships — which is the dogfooding test

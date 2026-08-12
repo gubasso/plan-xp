@@ -79,4 +79,4 @@ The board renders from the record alone, marks one current story, and stays read
 
 ## Revisions
 
-- Inherited from draft id 010.
+None.
