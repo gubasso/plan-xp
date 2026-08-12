@@ -5,7 +5,7 @@ behind them. It exists so a renderer story starts from a decision rather than fr
 
 Everything a story here needs is below. A wider survey of the same ground — the full catalogue, the
 rejected tools, the naming traps, and the rasterisation finding — is
-[further reading](https://github.com/gubasso/exobrain-tech/blob/main/programming/cli-design/13-terminal-output-toolbox.md),
+[further reading](https://github.com/gubasso/exobrain-tech/blob/develop/programming/cli-design/13-terminal-output-toolbox.md),
 never a prerequisite.
 
 Measured on 2026-08-11 against nixpkgs unstable, by running each tool rather than by reading its

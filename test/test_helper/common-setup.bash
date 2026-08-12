@@ -104,19 +104,21 @@ source_copy() { # source_copy <destination>
 # PATH with every directory providing the named command removed, so a test can
 # reach the branch a tool's absence selects. Filtering the entry is the only way
 # to hide a command: a shim placed in front is still a command that resolves.
+#
+# Every directory is tested directly rather than resolving the command once and
+# dropping that one directory. A tool reachable from two entries — a devShell and
+# a user profile both carrying it — would survive the single-directory form, and
+# the test would then silently exercise the tool-present branch it was written to
+# avoid.
 path_without() { # path_without <command> -> <path>
-  local drop="$1" dir out="" resolved
-  resolved="$(command -v "$drop" 2> /dev/null || true)"
-  [ -n "$resolved" ] || {
-    printf '%s\n' "$PATH"
-    return 0
-  }
-  resolved="$(cd -P "$(dirname "$resolved")" && pwd)"
-  while IFS= read -r dir; do
+  local drop="$1" dir out=""
+  local -a dirs=()
+  IFS=: read -ra dirs <<< "$PATH"
+  for dir in "${dirs[@]}"; do
     [ -n "$dir" ] || continue
-    [ "$(cd -P "$dir" 2> /dev/null && pwd)" = "$resolved" ] && continue
+    if [ -x "$dir/$drop" ]; then continue; fi
     out="${out:+$out:}$dir"
-  done < <(printf '%s\n' "${PATH//:/$'\n'}")
+  done
   printf '%s\n' "$out"
 }
 
