@@ -14,6 +14,11 @@ usage:
   plan --help
   plan --version
 
+A verb that reads the record takes the plan directory as an optional argument.
+With none, the zone is found by walking up to .plan-xp.yml, so the verb runs
+from anywhere inside a project; with one, the walk starts there instead, which
+is how another project's zone is reached.
+
 commands in this build:
 USAGE
 
@@ -28,13 +33,11 @@ not implemented in this build:
   Each of the following is a story in this project's own plan record, not a
   command you can run. Until one lands, the capability it names is unavailable.
 
-    validate  next  fix  board  graph  velocity  flow  epics  dashboard
-    doctor
+    fix  board  graph  velocity  flow  epics  dashboard  doctor
 
-  Record validation is available today through the check-plan program shipped
-  beside this one:
+  The rank repair is available through the check-plan program shipped beside
+  this one:
 
-    check-plan <plan-dir>
     check-plan --rank-slots <plan-dir>
     check-plan --rank-fix <plan-dir>
 

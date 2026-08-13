@@ -1,16 +1,45 @@
 # Diagnostics
 
-Every mode `check-plan` has, every exit code it returns, and the three classes of thing it can say.
-Why the classes are split this way is [Validation](../explanation/validation.md).
+Every mode the validating and writing commands have, every exit code they return, and the three
+classes of thing they can say. Why the classes are split this way is
+[Validation](../explanation/validation.md).
 
 ## Modes
 
 ```bash
+plan validate [<plan-dir>]           # the linter's verdict and the schema half; writes nothing
+plan next [<plan-dir>]               # what to start, in one line; writes nothing
 check-plan <plan-dir>                # validate; writes nothing
 check-plan --rank-slots <plan-dir>   # report legal candidates per position; writes nothing
 check-plan --rank-fix <plan-dir>     # the one mode that writes
 check-plan --help                    # usage
 ```
+
+`plan validate` runs the `check-plan` shipped beside it, so the gate a hook calls and the gate a
+person calls are one implementation. It adds the schema checks when `check-jsonschema` is on PATH,
+and reports which of the two happened:
+
+```console
+$ plan validate
+ok: 6 stories, 1 epic, 1 open question
+schemas: skipped — check-jsonschema not on PATH
+```
+
+A skipped check is always named. A green report covering a check nobody ran is worse than a red one.
+With no `check-plan` beside the command there is nothing left to validate at all, and that is a
+failure rather than a skip.
+
+| Condition                                                     | Exit |
+| ------------------------------------------------------------- | ---- |
+| the record satisfies the linter, and the schemas when present | `0`  |
+| either half rejects the record                                | `1`  |
+| no `check-plan` beside the command                            | `1`  |
+| the walk finds no `.plan-xp.yml`                              | `2`  |
+| more than one plan directory is named                         | `2`  |
+
+The plan directory is optional on a verb of `plan` and required by `check-plan`. Neither has a
+default, for the reason in [Config](./config.md); what a verb has instead is the walk described in
+[Command surface](../explanation/command-surface.md).
 
 `plan init` is the other program that writes, and it writes only paths it creates.
 
@@ -28,10 +57,8 @@ check-plan --help                    # usage
 | an unknown flag                                                     | `2`  |
 
 Its self-check runs the `check-plan` shipped beside it. When that program is absent the check is
-reported as skipped, naming the degradation, rather than passing silently.
-
-The plan directory argument is required. There is no default, for the reason in
-[Config](./config.md).
+reported as skipped, naming the degradation, rather than passing silently. `init` never walks: its
+root is `--root` or the working directory, so it cannot scaffold into a parent project by surprise.
 
 ## Exit codes
 
@@ -106,8 +133,17 @@ then validates.
 `check-plan` needs bash, coreutils, grep, sed, and awk. It shells out to nothing else — no `yq`, no
 `jq`, no Python — which is why the canonical YAML subset is narrow.
 
-An optional dependency may be declared by a later view, under the rule in
+An optional dependency may be declared by a view, under the rule in
 [ADR-0012](../decisions/ADR-0012-a-program-may-declare-optional-runtime-dependencies.md): it must
 improve output and never gate it, and it owes a devShell entry, a probe with a version floor, and a
 declared fallback naming its degradation in one line. This document is the manifest those probes are
-listed in. Today the list is empty.
+listed in.
+
+| Tool               | Probed by       | Absent                                            |
+| ------------------ | --------------- | ------------------------------------------------- |
+| `check-jsonschema` | `plan validate` | `schemas: skipped — check-jsonschema not on PATH` |
+
+The probe is presence alone. What is asked of the tool is that it validate against draft 2020-12,
+which every release that reads the shipped schemas at all can do, so a floor would name a number
+nothing depends on. `plan validate` degrades to the cross-file checks, which is the half that needs
+no runtime beyond the base one.

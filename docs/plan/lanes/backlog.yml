@@ -1,34 +1,9 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
 #
-# The journey continues here: the two verbs an agent calls, then resolution from
-# anywhere, then the proof that the whole sequence works from an installation,
-# then the reduction to one command, and only then the views.
+# The journey continues here: the reduction to one command, the environment
+# report, and only then the views.
 lane: backlog
 stories:
-
-  - id: "004"
-    slug: plan-next-and-validate
-    type: story
-    points: 2
-    summary: "Builds the verb frame — one entry point, one plan directory argument, three exit codes — and the first two verbs. next answers what to start in one parseable line, validate answers whether the record is coherent, and neither writes anything."
-    needs: ["003"]
-    epic: "001"
-
-  - id: "017"
-    slug: the-plan-directory-is-discovered
-    type: story
-    points: 2
-    summary: "Discovers the plan directory by walking up for .plan-xp.yml, so a verb runs from anywhere inside a project. The argument stays an override, and a bare verb that finds no config is a usage error rather than a failed check."
-    needs: ["004", "005"]
-    epic: "001"
-
-  - id: "020"
-    slug: the-adoption-journey-is-gated
-    type: story
-    points: 2
-    summary: "Proves the adoption journey a reader is told to take, from an installation rather than from this checkout: install, init, gate, write a story as the method teaches, gate again, next, and a checkout that stayed untouched throughout."
-    needs: ["004", "017", "019"]
-    epic: "021"
 
   - id: "016"
     slug: plan-fix

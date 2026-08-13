@@ -294,11 +294,14 @@ repos:
         files: '^(bin/check-plan|docs/)'
         pass_filenames: false
 
+      # The journey case installs this checkout into a temporary prefix and
+      # drives the installation, so every file an install carries is a file this
+      # suite can fail on — the completion and the man page among them.
       - id: plan-bats
-        name: bats suite (linter behaviour, host binding, command surface)
+        name: bats suite (linter behaviour, host binding, command surface, journey)
         entry: bats test/
         language: system
-        files: '^(bin/|lib/|libexec/|test/|share/|(install|uninstall|install-common)\.sh)'
+        files: '^(bin/|lib/|libexec/|test/|share/|completions/|man/|VERSION|(install|uninstall|install-common)\.sh)'
         pass_filenames: false
 
       - id: plan-man-page

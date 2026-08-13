@@ -18,8 +18,8 @@ Confirm it landed, and note where the shipped data went — later steps read fro
 ```console
 $ plan version
 0.1.0
-$ check-plan --help
-usage: check-plan [--rank-fix|--rank-slots] PLAN_DIR
+$ plan help
+plan — a plan zone you can validate, for a project whose docs you own.
 ```
 
 The data directory is `$PREFIX/share/plan-xp/`, holding `schema/`, `init/`, and `example/`. With a
@@ -115,12 +115,26 @@ agent working in your project needs nothing else to write a story, move a lane e
 
 ## 6. Gate it
 
-```bash
-check-plan docs/plan
+```console
+$ plan validate
+ok: 1 story, 0 epics, 0 open questions
+schemas: ok
 ```
 
-`init` already ran this once as its self-check. Run it again after every planning change, then wire
-it so it runs without being remembered:
+No path: the zone is found by walking up from wherever you are to `.plan-xp.yml`, so this is the
+call from anywhere in your project. Name a directory to reach another project's zone. The
+`schemas:` line says whether the schema half ran — `skipped` means `check-jsonschema` is not on
+PATH, and the cross-file checks ran without it.
+
+Ask what to start next, which is the call an agent makes first:
+
+```console
+$ plan next
+001  Your Story Title  2pt  docs/plan/stories/001-your-slug.md
+```
+
+`init` already validated the zone once as its self-check. Validate again after every planning
+change, then wire it so it runs without being remembered:
 
 ```bash
 plan init --plan-dir docs/plan --print-hooks > /tmp/plan-hooks.yaml
@@ -141,12 +155,18 @@ if you miss it. That step is [Gating heading shapes](./gating-heading-shapes.md)
 
 ## 8. Confirm it is live
 
-Prove each gate fails before you trust it. A hook that never selected a file is indistinguishable
-from a passing one.
+Every step above is gated in plan-xp's own suite, by `test/journey.bats`, which installs into a
+temporary prefix and walks this sequence against the installation: `init`, the emitted payload, a
+story written the way `docs/plan/AGENTS.md` teaches, the gate, and `plan next` naming that story.
+Each leg was seen to fail with its subject broken, so the sequence is proven rather than asserted.
+
+What that test cannot prove is that the hooks landed in your `.pre-commit-config.yaml` and select
+your files. A hook that never selected a file is indistinguishable from a passing one, so break
+something once and watch it fail:
 
 ```console
 $ sed -i 's/^lane: todo$/lane: nonsense/' docs/plan/lanes/todo.yml
-$ check-plan docs/plan
+$ plan validate
 docs/plan/lanes/todo.yml: lane: 'nonsense' does not match the file name 'todo'
 $ git checkout docs/plan/lanes/todo.yml
 ```

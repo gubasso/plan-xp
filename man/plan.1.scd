@@ -7,6 +7,8 @@ plan - work with a project's plan zone
 # SYNOPSIS
 
 *plan* [--help] [--version] <command> [<args>]++
+*plan next* [<plan-dir>]++
+*plan validate* [<plan-dir>]++
 *plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
 	[--markdownlint] [--print-hooks] [--dry-run]++
 *check-plan* [--rank-fix|--rank-slots] <plan-dir>
@@ -24,6 +26,14 @@ project's plan record but not yet implemented are listed by *plan help* under
 their own heading and are not available.
 
 # COMMANDS
+
+A verb that reads the record takes the plan directory as an optional argument.
+With none, the zone is discovered by walking up from the working directory to
+the first _.plan-xp.yml_ and joining its _plan_dir_, so the verb runs from
+anywhere inside a project. With one, the walk starts at that directory instead,
+which is how another project's zone is reached. A walk that finds no config is a
+usage error and exits 2: nothing was named and nothing was found, so there is no
+record to judge.
 
 *help*
 	Print usage, the commands this build ships, and the commands it does not.
@@ -65,13 +75,32 @@ their own heading and are not available.
 	*--dry-run*
 		Report every line it would write, and write nothing.
 
+*next*
+	Print what to start: the topmost entry of _doing.yml_, or of _todo.yml_
+	when that lane is empty, as one line of id, title, points, and story
+	path on stdout. The title is the story document's own H1, because the
+	record deliberately holds none. Two empty lanes print nothing and exit 0.
+	It is a head read rather than a search: R1 makes the topmost entry of
+	_todo.yml_ eligible by construction, and scanning for the first eligible
+	entry would hide a record that violates the rule.
+
+*validate*
+	Report whether the record is coherent. Runs the *check-plan* shipped
+	beside this command, and adds the schema checks when *check-jsonschema*
+	is on PATH. On success it prints a census of the record and a line
+	naming whether the schema half ran; when the checker is absent that line
+	says so rather than passing silently. Exits 1 when either half rejects
+	the record.
+
 *version*
 	Print the version string on stdout and nothing else.
 
 # THE CHECK-PLAN PROGRAM
 
-Record validation ships as a separate program, *check-plan*, until the verb frame
-that will absorb it lands. It validates every fact that spans more than one file:
+The rank repair ships as a separate program, *check-plan*, until it becomes a
+verb of *plan*. That program is also what *plan validate* runs, so the gate a
+hook calls and the gate a person calls are one implementation. It validates
+every fact that spans more than one file:
 ids unique across stories and epics, filename agreement in both directions, epic
 document existence, dependency existence and cycles, work-lane gates, terminal
 fields, open-question edges, outbound reference paths, type-conditional example
@@ -109,9 +138,10 @@ cannot supply. Every key is required and none has a default.
 	over.
 
 The project root is the directory holding the file, found by walking up from the
-plan directory given. An outbound reference in an *Amends* section resolves
-against that root. The file is required: with none above the zone there is no
-root to resolve against, and the linter says so rather than guessing.
+directory a command was given, or from the working directory when it was given
+none. An outbound reference in an *Amends* section resolves against that root.
+The file is required: with none above the zone there is no root to resolve
+against, and the tooling says so rather than guessing.
 
 # HOST INTEGRATION
 

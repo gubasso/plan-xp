@@ -13,7 +13,7 @@ setup() {
   assert_output --partial 'usage:'
 }
 
-@test "cli: help lists exactly the verbs this build carries" {
+@test "plan_cli::help_matches_build: help lists exactly the verbs this build carries" {
   run "$PLAN" help
   assert_success
   assert_output --partial 'commands in this build:'
@@ -66,7 +66,7 @@ setup() {
   shipped_block="$("$PLAN" help |
     awk '/^commands in this build:/ { grab = 1; next } grab && /^$/ { exit } grab { print $1 }')"
   local verb
-  for verb in validate next fix board graph velocity flow epics dashboard doctor; do
+  for verb in fix board graph velocity flow epics dashboard doctor; do
     refute [ "$(printf '%s\n' "$shipped_block" | grep -Fx "$verb")" = "$verb" ]
   done
 }

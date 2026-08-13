@@ -32,9 +32,17 @@ _plan_completions() {
     return 0
   fi
 
-  case "$prev" in
-    --help | --version) COMPREPLY=() ;;
-    *) mapfile -t COMPREPLY < <(compgen -f -- "$cur") ;;
+  # The plan directory is optional on the verbs that read the record — the zone
+  # is discovered when it is absent — so what completes here is a directory, and
+  # completing one is an offer rather than a demand.
+  case "${COMP_WORDS[1]}" in
+    next | validate) mapfile -t COMPREPLY < <(compgen -d -- "$cur") ;;
+    *)
+      case "$prev" in
+        --help | --version) COMPREPLY=() ;;
+        *) mapfile -t COMPREPLY < <(compgen -f -- "$cur") ;;
+      esac
+      ;;
   esac
 }
 

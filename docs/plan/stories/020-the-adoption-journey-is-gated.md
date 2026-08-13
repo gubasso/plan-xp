@@ -108,4 +108,8 @@ subject is broken, and the adoption guide points at the test instead of asking a
 
 ## Revisions
 
-None.
+- The checkout assertion compares `git status --porcelain` against what it held when the file
+  started, rather than requiring it to be empty. An empty status is a property of the contributor's
+  working tree, not of the journey: pre-commit runs this suite with the change staged, so the strict
+  form would fail every commit for a reason the journey did not cause. The escape it exists to close
+  — a writer reaching into the checkout — is caught either way.

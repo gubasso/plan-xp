@@ -37,10 +37,11 @@ init() { # init <args...>
 
 @test "method::the_gate_it_names_is_the_gate_this_build_ships" {
   init
-  # Today that is the sibling program. When the capabilities become verbs the
+  # Validation is a verb and the repair is still the sibling program, so the
+  # emitted document names one of each. When the repair becomes a verb the
   # substitution changes and this document changes with it, which is the whole
   # reason the placeholder exists.
-  run grep -F 'check-plan docs/plan' "$HOST/docs/plan/AGENTS.md"
+  run grep -F 'plan validate docs/plan' "$HOST/docs/plan/AGENTS.md"
   assert_success
   run grep -F 'check-plan --rank-fix docs/plan' "$HOST/docs/plan/AGENTS.md"
   assert_success

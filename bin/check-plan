@@ -10,6 +10,34 @@
 # declared path must resolve.
 set -euo pipefail
 
+# The record reader is a library, so this program and every verb of `plan` read
+# one implementation of what a lane file says. Binding it is the one thing that
+# cannot itself be shared: the resolution has to run before anything is sourced.
+# The two layouts are the same two the entry point resolves between — flat in a
+# checkout, namespaced under the program name in an install.
+__check_plan_script_dir() {
+  local src="${BASH_SOURCE[0]}" dir
+  while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [ "${src:0:1}" = / ] || src="$dir/$src"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+
+CHECK_PLAN_ROOT="$(dirname "$(__check_plan_script_dir)")"
+if [ -d "$CHECK_PLAN_ROOT/lib/plan-xp" ]; then
+  CHECK_PLAN_LIB_DIR="$CHECK_PLAN_ROOT/lib/plan-xp"
+else
+  CHECK_PLAN_LIB_DIR="$CHECK_PLAN_ROOT/lib"
+fi
+[ -f "$CHECK_PLAN_LIB_DIR/record.sh" ] || {
+  printf 'check-plan: no record library at %s/record.sh\n' "$CHECK_PLAN_LIB_DIR" >&2
+  exit 1
+}
+# shellcheck source=../lib/record.sh
+source "$CHECK_PLAN_LIB_DIR/record.sh"
+
 MODE=check
 case "${1:-}" in
   --rank-fix)
@@ -41,7 +69,6 @@ LANE_DIR="$PLAN_DIR/lanes"
 STORY_DIR="$PLAN_DIR/stories"
 EPIC_DIR="$PLAN_DIR/epics"
 QUESTIONS="$PLAN_DIR/open-questions.md"
-LANES=(backlog todo doing review closed)
 WORK_LANES=(doing review)
 status=0
 rank_status=0
@@ -67,54 +94,17 @@ warn() { # warn <location> <message>
   exit 1
 }
 
-# Scalars out of .plan-xp.yml, in the same canonical flat subset the lane parser
-# accepts, one level of nesting deep so `iteration.start` is reachable. It
-# deliberately reads nothing else: growing this into a general YAML reader would
-# put a second parser in a program that has one.
-read_config() { # read_config <key|parent.child> -> value, empty when absent
-  local key="$1"
-  awk -v key="$key" '
-    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-    function unquote(s) {
-      if (s ~ /^".*"$/ || s ~ /^'"'"'.*'"'"'$/) s = substr(s, 2, length(s) - 2)
-      return s
-    }
-    /^[ \t]*#/ || /^[ \t]*$/ { next }
-    /^[A-Za-z_]+:/ {
-      parent = $0; sub(/:.*$/, "", parent)
-      val = $0; sub(/^[A-Za-z_]+:[ \t]*/, "", val)
-      if (parent == key) { print unquote(trim(val)); exit }
-      next
-    }
-    /^[ \t]+[A-Za-z_]+:/ {
-      child = $0; sub(/^[ \t]+/, "", child); sub(/:.*$/, "", child)
-      val = $0; sub(/^[ \t]+[A-Za-z_]+:[ \t]*/, "", val)
-      if (parent "." child == key) { print unquote(trim(val)); exit }
-    }
-  ' "$CONFIG_FILE"
-}
-
 # The project root is what an outbound reference resolves against, and it is the
 # directory holding the config rather than a depth computed from the argument.
 # The walk starts at the zone so a zone at any depth, under any documentation
 # directory name, finds the same root. Nothing is guessed: a walk that reaches
 # the filesystem root without finding the file has no root to offer, and says so.
-CONFIG_NAME=.plan-xp.yml
 CONFIG_FILE=""
-PROJECT_ROOT=""
-walk="$(cd -P -- "$PLAN_DIR" && pwd)"
-while :; do
-  if [ -f "$walk/$CONFIG_NAME" ]; then
-    PROJECT_ROOT="$walk"
-    CONFIG_FILE="$walk/$CONFIG_NAME"
-    break
-  fi
-  [ "$walk" != "/" ] || break
-  walk="$(dirname "$walk")"
-done
+PROJECT_ROOT="$(plan::record::find_root "$PLAN_DIR")" || PROJECT_ROOT=""
+[ -z "$PROJECT_ROOT" ] || CONFIG_FILE="$PROJECT_ROOT/$PLAN_RECORD_CONFIG_NAME"
 
 if [ -z "$CONFIG_FILE" ]; then
-  fail "$CONFIG_NAME" \
+  fail "$PLAN_RECORD_CONFIG_NAME" \
     "required file is absent at or above $PLAN_DIR — the plan directory and the iteration anchor are decisions, not facts"
   exit 1
 fi
@@ -122,9 +112,10 @@ fi
 # Presence is the linter's half of the split; the schema owns every type, the
 # date format, and the path pattern. Each absent field is named, because a reader
 # told only that the file is wrong has to guess which line to write.
-CONFIG_PLAN_DIR="$(read_config plan_dir)"
+CONFIG_PLAN_DIR="$(plan::record::config_value "$CONFIG_FILE" plan_dir)"
 for field in plan_dir iteration.start iteration.length_days; do
-  [ -n "$(read_config "$field")" ] || fail "$CONFIG_FILE" "$field is absent"
+  [ -n "$(plan::record::config_value "$CONFIG_FILE" "$field")" ] \
+    || fail "$CONFIG_FILE" "$field is absent"
 done
 
 # A declared plan_dir that names a different directory than the one being checked
@@ -139,108 +130,10 @@ if [ -n "$CONFIG_PLAN_DIR" ]; then
   fi
 fi
 
-parse_lane() { # parse_lane <file> -> line US id US key US value
-  awk '
-    function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
-    function unquote(s) {
-      if (s ~ /^".*"$/ || s ~ /^'\''.*'\''$/) s = substr(s, 2, length(s) - 2)
-      return s
-    }
-    /^[ \t]*#/ || /^[ \t]*$/ { next }
-    /^[A-Za-z_]+:/ {
-      key = $0; sub(/:.*$/, "", key)
-      val = $0; sub(/^[A-Za-z_]+:[ \t]*/, "", val)
-      if (key == "stories") next
-      printf "%d\037\037%s\037%s\n", NR, key, unquote(trim(val)); next
-    }
-    /^[ \t]*-[ \t]+id:/ {
-      val = $0; sub(/^[ \t]*-[ \t]+id:[ \t]*/, "", val)
-      id = unquote(trim(val))
-      printf "%d\037%s\037id\037%s\n", NR, id, id; next
-    }
-    /^[ \t]+[a-z_]+:/ {
-      if (id == "") { printf "%d\037\037!orphan-field\037%s\n", NR, $0; next }
-      key = $0; sub(/^[ \t]+/, "", key); sub(/:.*$/, "", key)
-      val = $0; sub(/^[ \t]+[a-z_]+:[ \t]*/, "", val)
-      printf "%d\037%s\037%s\037%s\n", NR, id, key, unquote(trim(val)); next
-    }
-    { printf "%d\037%s\037!unparsed\037%s\n", NR, id, $0 }
-  ' "$1"
-}
-
-flow_list() { # flow_list <raw> -> space-separated ids, or !badlist
-  local raw="$1"
-  case "$raw" in
-    "[]" | "") printf '' ;;
-    \[*\])
-      printf '%s' "${raw:1:${#raw}-2}" \
-        | tr ',' '\n' \
-        | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^"//; s/"$//; s/^'\''//; s/'\''$//' \
-        | grep -v '^$' | tr '\n' ' '
-      ;;
-    *) printf '!badlist' ;;
-  esac
-}
-
-declare -A LANE_OF SLUG_OF TYPE_OF NEEDS_OF OUTCOME_OF CLOSED_OF SUCC_OF LINE_OF
-declare -A INDEX_OF BLOCKED_OF EPIC_OF
-ALL_IDS=()
-
-for lane in "${LANES[@]}"; do
-  file="$LANE_DIR/$lane.yml"
-  if [ ! -f "$file" ]; then
-    fail "$file" "missing lane file (all five lanes must exist, even when empty)"
-    continue
-  fi
-
-  declared_lane=""
-  index=0
-  while IFS=$'\037' read -r ln id key val; do
-    loc="$file:$ln"
-    case "$key" in
-      '!orphan-field') fail "$loc" "field outside any entry: $val" ;;
-      '!unparsed') fail "$loc" "not in canonical form: $val" ;;
-      lane) declared_lane="$val" ;;
-      id)
-        index=$((index + 1))
-        if [ -n "${LANE_OF[$id]:-}" ]; then
-          fail "$loc" "id $id already appears in ${LANE_OF[$id]}.yml"
-        else
-          ALL_IDS+=("$id")
-        fi
-        LANE_OF[$id]="$lane"
-        INDEX_OF[$id]="$index"
-        LINE_OF[$id]="$loc"
-        NEEDS_OF[$id]=""
-        ;;
-      slug) SLUG_OF[$id]="$val" ;;
-      type) TYPE_OF[$id]="$val" ;;
-      points) ;;
-      # The schema owns the slug pattern; this only records the reference.
-      epic) EPIC_OF[$id]="$val" ;;
-      # The schema owns every bound on the summary, and an overlong one breaks
-      # nothing at runtime, so the linter records the field and judges none of it.
-      summary | note | tags) ;;
-      outcome) OUTCOME_OF[$id]="$val" ;;
-      closed) CLOSED_OF[$id]="$val" ;;
-      succeeded_by) SUCC_OF[$id]="$val" ;;
-      needs)
-        parsed="$(flow_list "$val")"
-        if [ "$parsed" = "!badlist" ]; then
-          fail "$loc" 'needs must be a flow sequence on one line, e.g. needs: ["006", "007"]'
-        else
-          NEEDS_OF[$id]="$parsed"
-        fi
-        ;;
-      *) fail "$loc" "unknown field '$key' (the schema owns the field list)" ;;
-    esac
-  done < <(parse_lane "$file")
-
-  [ "$declared_lane" = "$lane" ] \
-    || fail "$file" "lane: '$declared_lane' does not match the file name '$lane'"
-done
-
-is_closed() { [ "${LANE_OF[$1]:-}" = closed ]; }
+# Every structural fact the scan cannot record is a failure here, which is this
+# program's whole reading of the sink: a gate has one class for an entry it
+# could not parse, and a view has another.
+plan::record::scan "$LANE_DIR" fail
 
 # Amends declares an outbound obligation, so every path it names must resolve.
 # A story and an epic make the same promise and are held to the same check.
@@ -363,13 +256,13 @@ for id in "${ALL_IDS[@]}"; do
       continue
     fi
     for work_lane in "${WORK_LANES[@]}"; do
-      if [ "${LANE_OF[$id]}" = "$work_lane" ] && ! is_closed "$need"; then
+      if [ "${LANE_OF[$id]}" = "$work_lane" ] && ! plan::record::is_closed "$need"; then
         fail "$loc" "in $work_lane.yml but needs $need, which is still ${LANE_OF[$need]}"
       fi
     done
   done
 
-  if is_closed "$id"; then
+  if plan::record::is_closed "$id"; then
     [ -n "${OUTCOME_OF[$id]:-}" ] || fail "$loc" "closed entry $id has no outcome"
     [ -n "${CLOSED_OF[$id]:-}" ] || fail "$loc" "closed entry $id has no closed date"
   else
@@ -399,7 +292,7 @@ if [ -f "$QUESTIONS" ]; then
         continue
       fi
       BLOCKED_OF[$id]=1
-      is_closed "$id" || open_count=$((open_count + 1))
+      plan::record::is_closed "$id" || open_count=$((open_count + 1))
       for work_lane in "${WORK_LANES[@]}"; do
         [ "${LANE_OF[$id]}" = "$work_lane" ] \
           && fail "$loc" "blocks $id, which is already in $work_lane.yml"
@@ -453,26 +346,13 @@ if [ "$remaining" -gt 0 ]; then
   fail "$LANE_DIR" "dependency cycle among:$cycle"
 fi
 
-eligible() { # eligible <id>
-  local id="$1" need
-  [ -z "${BLOCKED_OF[$id]:-}" ] || return 1
-  for need in ${NEEDS_OF[$id]:-}; do is_closed "$need" || return 1; done
-}
-
-lane_ids() { # lane_ids <lane>
-  local lane="$1" id
-  for id in "${ALL_IDS[@]}"; do
-    [ "${LANE_OF[$id]}" = "$lane" ] && printf '%s %s\n' "${INDEX_OF[$id]}" "$id"
-  done | sort -n | cut -d' ' -f2
-}
-
 # Ranking checks: R2 in backlog and todo; R1 in todo only.
 for lane in backlog todo; do
-  mapfile -t ids < <(lane_ids "$lane")
+  mapfile -t ids < <(plan::record::lane_ids "$lane")
   seen_ineligible=0
   for id in "${ids[@]}"; do
     if [ "$lane" = todo ]; then
-      if eligible "$id"; then
+      if plan::record::eligible "$id"; then
         [ "$seen_ineligible" -eq 0 ] \
           || rank_fail "${LINE_OF[$id]}" "eligible story $id sits below an ineligible story"
       else
@@ -490,7 +370,7 @@ done
 
 # closed.yml is an append-only log, so its order is its close dates. A date out
 # of sequence is repairable rather than wrong, so it warns and never gates.
-mapfile -t closed_ids < <(lane_ids closed)
+mapfile -t closed_ids < <(plan::record::lane_ids closed)
 previous=""
 previous_id=""
 for id in "${closed_ids[@]}"; do
@@ -531,7 +411,7 @@ stable_toposort() { # stable_toposort <ids...>
 desired_lane_order() { # desired_lane_order <lane>
   local lane="$1" id
   local -a ids=() yes=() no=()
-  mapfile -t ids < <(lane_ids "$lane")
+  mapfile -t ids < <(plan::record::lane_ids "$lane")
   if [ "$lane" = closed ]; then
     # An append-only log orders by close date, not by dependency. The sort is
     # stable on the current position, so one day's closes keep their order.
@@ -542,7 +422,7 @@ desired_lane_order() { # desired_lane_order <lane>
     } | sort -t"$(printf '\t')" -k1,1 -k2,2n | cut -f3
   elif [ "$lane" = todo ]; then
     for id in "${ids[@]}"; do
-      if eligible "$id"; then yes+=("$id"); else no+=("$id"); fi
+      if plan::record::eligible "$id"; then yes+=("$id"); else no+=("$id"); fi
     done
     [ "${#yes[@]}" -eq 0 ] || stable_toposort "${yes[@]}"
     [ "${#no[@]}" -eq 0 ] || stable_toposort "${no[@]}"
@@ -592,7 +472,7 @@ rewrite_lane() { # rewrite_lane <lane> <ordered ids...>
 report_slots() { # report_slots <lane>
   local lane="$1" id need candidate blocked chosen position=1
   local -a left=() candidates=() next=()
-  mapfile -t left < <(lane_ids "$lane")
+  mapfile -t left < <(plan::record::lane_ids "$lane")
   printf '%s.yml\n' "$lane"
   while [ "${#left[@]}" -gt 0 ]; do
     candidates=()
@@ -603,8 +483,8 @@ report_slots() { # report_slots <lane>
       done
       if [ "$lane" = todo ]; then
         any_eligible=0
-        for candidate in "${left[@]}"; do eligible "$candidate" && any_eligible=1; done
-        [ "$any_eligible" -eq 0 ] || eligible "$id" || blocked=1
+        for candidate in "${left[@]}"; do plan::record::eligible "$candidate" && any_eligible=1; done
+        [ "$any_eligible" -eq 0 ] || plan::record::eligible "$id" || blocked=1
       fi
       [ "$blocked" -eq 1 ] || candidates+=("$id")
     done

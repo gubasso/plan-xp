@@ -96,4 +96,6 @@ zone, and a missing config exits 2 rather than reporting a broken record.
 
 ## Revisions
 
-None.
+- The usage diagnostic carries the program's standard `plan: error:` prefix rather than the bare
+  `plan:` shown under `Example`. An error reported in a shape no other error uses would be the one
+  diagnostic a caller has to special-case.

@@ -96,13 +96,15 @@ plan_xp::install_files() {
   install -m 0755 "$SOURCE_DIR/bin/$PROGRAM" "${DESTDIR}${BINDIR}/$PROGRAM"
   install -m 0755 "$SOURCE_DIR/bin/check-plan" "${DESTDIR}${BINDIR}/check-plan"
 
-  install -m 0644 \
-    "$SOURCE_DIR/lib/helpers.sh" \
-    "$SOURCE_DIR/lib/loader.sh" \
-    "$SOURCE_DIR/lib/core.sh" \
-    "${DESTDIR}${LIBDIR}/"
-
   local file
+  # Discovered rather than enumerated, the same way the command files below are:
+  # a library the program sources is a library the install has to place, and a
+  # list here would go on naming the files it was written with while the entry
+  # point failed to find the new one.
+  for file in "$SOURCE_DIR"/lib/*.sh; do
+    install -m 0644 "$file" "${DESTDIR}${LIBDIR}/"
+  done
+
   for file in "$SOURCE_DIR"/libexec/commands/cmd_*.sh; do
     install -m 0644 "$file" "${DESTDIR}${LIBEXECDIR}/"
   done

@@ -41,11 +41,20 @@ its own heading, the verbs it does not — every one of those is a story in
 
 `plan init` scaffolds a zone into a project that has none, writing only paths it creates.
 
-Record validation ships today as `check-plan`, a dependency-free cross-file
-linter that needs only bash, coreutils, grep, sed, and awk:
+```bash
+plan next          # what to start, in one parseable line
+plan validate      # is the record coherent
+```
+
+Neither takes a path here, and neither needs one: the zone is found by walking up
+to `.plan-xp.yml`, so a verb runs from anywhere inside a project, and naming a
+directory reaches another project's zone.
+
+The rank repair ships as `check-plan`, a dependency-free cross-file linter that
+needs only bash, coreutils, grep, sed, and awk. It is also what `plan validate`
+runs:
 
 ```bash
-check-plan docs/plan               # validate; writes nothing
 check-plan --rank-slots docs/plan  # report the legal candidates per position
 check-plan --rank-fix docs/plan    # the one mode that writes
 ```

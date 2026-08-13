@@ -39,9 +39,13 @@ fi
 readonly PLAN_XP_BIN_DIR PLAN_XP_ROOT PLAN_XP_LIB_DIR PLAN_XP_LIBEXEC_DIR PLAN_XP_SHARE_DIR
 
 # helpers is eager because every other file calls its diagnostics; loader and
-# core are eager because dispatch itself lives in them. Verb files are not.
+# core are eager because dispatch itself lives in them, and record is eager
+# because resolving the plan directory happens in the frame, ahead of any verb.
+# Verb files are not.
 # shellcheck source=../lib/helpers.sh
 source "$PLAN_XP_LIB_DIR/helpers.sh"
+# shellcheck source=../lib/record.sh
+source "$PLAN_XP_LIB_DIR/record.sh"
 # shellcheck source=../lib/loader.sh
 source "$PLAN_XP_LIB_DIR/loader.sh"
 # shellcheck source=../lib/core.sh

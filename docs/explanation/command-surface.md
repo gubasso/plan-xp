@@ -17,13 +17,20 @@ makes the answer to "which program does X" a matter of history rather than reaso
 bin/plan                        thin shim: resolve location, bind directories, dispatch
 lib/helpers.sh                  diagnostics, exit codes, temp state
 lib/loader.sh                   source-on-dispatch, one file per verb
-lib/core.sh                     global flags and dispatch
+lib/core.sh                     global flags, dispatch, and where the zone is
+lib/record.sh                   the one reader of a record: config, root walk, lane scan
 libexec/commands/cmd_<verb>.sh  one public function, plan::cmd::<verb>
 ```
 
 The entry point holds no business logic. It resolves its own path through symlinks, decides between
-the checkout layout and the installed layout, sources three libraries, and calls `plan::main`. That
-is all it will ever do, so it does not grow when the program does.
+the checkout layout and the installed layout, sources the eager libraries, and calls `plan::main`.
+That is all it will ever do, so it does not grow when the program does.
+
+`record.sh` is the reason a verb and the linter cannot disagree about what a lane file says. Both
+read the record through it, and its scan reports through a sink the caller supplies: a gate reads a
+malformed entry as a failure, a view reads the same entry as a note and prints the answer it already
+had. `check-plan` binds the same library, which is why it carries a copy of the entry point's layout
+resolution — the bind is the one step that cannot itself be shared.
 
 Verb files are sourced only when their verb runs. Startup cost stays flat as verbs are added, and a
 syntax error in one verb cannot break the others. The filename encodes the function name, and the
@@ -45,9 +52,36 @@ The entry point probes for the namespaced directory and falls back to the flat o
 test exercises the installed shape specifically, so the resolution is proved rather than assumed to
 work because it happens to work in place.
 
+## Where the plan directory comes from
+
+A verb that reads the record takes the zone as an optional argument. With none, the frame walks up
+from the working directory to the first `.plan-xp.yml` and joins its `plan_dir`; with one, the walk
+starts at that directory instead. One mechanism serves both, so a foreign zone is reached by naming
+it and the everyday call is the verb alone. The decision is
+[ADR-0019](../decisions/ADR-0019-the-plan-directory-is-discovered.md).
+
+The resolution lives in the frame and is called by the verbs that take a zone, never reimplemented
+inside one. `init` is not among them: it writes, and discovering a root there would let a scaffold
+land in a parent project by surprise, so its root is `--root` or the working directory.
+
+Finding no config is a usage error at exit 2, distinct from a record that fails a check at exit 1.
+Nothing was named and nothing was found, so there is no record to judge, and the diagnostic names the
+directory the walk started from — the one fact that explains the result.
+
 ## What this build ships, and what it does not
 
-Three verbs: `help`, `version`, and `init`.
+Five verbs: `help`, `version`, `init`, `next`, and `validate`.
+
+`next` answers what to start, in one line of fields on stdout, and there is no flag for a machine
+format because the one format is already parseable. It is a head read: R1 makes the topmost entry of
+`todo.yml` eligible by construction, so searching down the lane would hide a record that violates the
+rule ranking exists to keep. It never gates — a record it cannot fully read still has a head, and the
+defects reach stderr as notes.
+
+`validate` reports both halves of the split. It runs the linter, adds the schema checks when
+`check-jsonschema` is on PATH, and names which of the two happened rather than reporting a check
+nobody ran as a pass. It is the one verb that wants an exit code and nothing else from the linter,
+which is why it invokes it rather than reimplementing what it does.
 
 `init` is the one verb that writes into a project plan-xp did not previously touch, and it carries
 the narrowest write rule in the program: a path is written when it does not exist, and is otherwise
@@ -60,14 +94,9 @@ it rather than trusted. The full rule is
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a
 broken install rather than as unbuilt work.
 
-Record validation ships as a second program, `check-plan`, and `bin/` carries both files. That is
-the state until the repair capability becomes a verb; at that point the reduction to one file
-happens, and not before, because shipping it earlier would leave the documented repair unreachable
-in between.
-
-Wrapping the existing linter as `plan validate` today would be the cheapest possible thing and is
-deliberately not done. The verb frame is a story with its own acceptance, and a wrapper written
-ahead of it would be a frame designed by whatever the first wrapper needed.
+The rank repair ships as a second program, `check-plan`, and `bin/` carries both files. That is the
+state until the repair becomes a verb; at that point the reduction to one file happens, and not
+before, because shipping it earlier would leave the documented repair unreachable in between.
 
 ## Exit codes are interface
 

@@ -89,8 +89,14 @@ test-linter:
 
 #   5. the behavioural suite: cross-file rules, the writer's guarantees, the
 #      host-binding resolution, the command surface, the installer, and the
-#      heading-shape invariant whose two failure modes both report green
-[doc('Gate: the behavioural suite and the repository invariants.')]
+#      heading-shape invariant whose two failure modes both report green.
+#
+#      The directory is the selection, so a new file is part of this gate the
+#      moment it is written. One of them, test/journey.bats, installs into a
+#      temporary prefix and drives the adoption sequence against that
+#      installation rather than against this checkout, and asserts the checkout
+#      is unchanged when it ends.
+[doc('Gate: the behavioural suite, the adoption journey, and the repository invariants.')]
 test-bats:
     nix develop --command bats test/
 
