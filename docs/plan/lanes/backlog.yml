@@ -1,14 +1,17 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
+#
+# The journey continues here: the two verbs an agent calls, then resolution from
+# anywhere, then the proof that the whole sequence works from an installation,
+# then the reduction to one command, and only then the views.
 lane: backlog
 stories:
 
-  - id: "005"
-    slug: the-project-config-file
+  - id: "004"
+    slug: plan-next-and-validate
     type: story
-    points: 3
-    needs: ["004"]
+    points: 2
+    needs: ["003"]
     epic: "001"
-    tags: [governance]
 
   - id: "017"
     slug: the-plan-directory-is-discovered
@@ -17,13 +20,26 @@ stories:
     needs: ["004", "005"]
     epic: "001"
 
-  - id: "006"
-    slug: the-lane-entry-carries-a-summary
+  - id: "020"
+    slug: the-adoption-journey-is-gated
     type: story
     points: 2
-    needs: []
+    needs: ["004", "017", "019"]
+    epic: "021"
+
+  - id: "016"
+    slug: plan-fix
+    type: story
+    points: 2
+    needs: ["004"]
     epic: "001"
-    tags: [governance]
+
+  - id: "008"
+    slug: plan-doctor
+    type: story
+    points: 3
+    needs: ["004"]
+    epic: "001"
 
   - id: "007"
     slug: the-render-toolkit
@@ -32,8 +48,8 @@ stories:
     needs: ["004"]
     epic: "001"
 
-  - id: "008"
-    slug: plan-doctor
+  - id: "013"
+    slug: plan-flow
     type: story
     points: 3
     needs: ["004"]
@@ -67,13 +83,6 @@ stories:
     needs: ["004", "007"]
     epic: "001"
 
-  - id: "013"
-    slug: plan-flow
-    type: story
-    points: 3
-    needs: ["004"]
-    epic: "001"
-
   - id: "014"
     slug: the-aging-chart
     type: story
@@ -87,10 +96,3 @@ stories:
     points: 2
     needs: ["009", "010", "011", "012"]
     epic: "002"
-
-  - id: "016"
-    slug: plan-fix
-    type: story
-    points: 2
-    needs: ["004"]
-    epic: "001"

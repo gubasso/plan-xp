@@ -1,6 +1,26 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
+#
+# Ordered by the journey an adopting user takes: declare where the plan lives,
+# make the record answer for itself, decide how the program reads it, scaffold a
+# zone from one command, and ship the method that travels with it.
 lane: todo
 stories:
+
+  - id: "005"
+    slug: the-project-config-file
+    type: story
+    points: 3
+    needs: []
+    epic: "001"
+    tags: [governance]
+
+  - id: "006"
+    slug: the-lane-entry-carries-a-summary
+    type: story
+    points: 2
+    needs: []
+    epic: "001"
+    tags: [governance]
 
   - id: "003"
     slug: share-the-record-parser
@@ -9,9 +29,16 @@ stories:
     needs: []
     epic: "001"
 
-  - id: "004"
-    slug: plan-next-and-validate
+  - id: "018"
+    slug: plan-init
+    type: story
+    points: 3
+    needs: ["005"]
+    epic: "021"
+
+  - id: "019"
+    slug: the-scaffold-teaches-an-agent
     type: story
     points: 2
-    needs: ["003"]
-    epic: "001"
+    needs: ["006", "018"]
+    epic: "021"

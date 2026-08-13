@@ -85,6 +85,8 @@ aggregates and exits non-zero, because a view never gates on a fact it can degra
 - Letting `doctor` install a tool — escape: it reports, and the devShell provides.
 - Probing for a tool no panel uses — escape: a probe lands with its dependency.
 - Caching probe results across a run — escape: verb entry runs once, so there is nothing to cache.
+- Reimplementing `init`'s preflight — escape: lift it into `lib/` here, with `init`'s caller as the
+  first consumer, rather than growing a second answer to the same question.
 
 ## Done when
 

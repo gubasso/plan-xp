@@ -42,6 +42,9 @@ the zone is, and the ownership split is preserved: the linter owns presence, the
 - The two-level fallback and its warning are removed with the branch they served.
 - The worked example gets its own root config at `share/example/.plan-xp.yml`, so it demonstrates the
   placement as well as the content.
+- The scaffold payload's config becomes `share/init/plan-xp.yml` — undotted where it is shipped,
+  dotted where it lands — and the two `files:` patterns in `.pre-commit-config.yaml` and the
+  `test-schema` arm of the justfile follow it, so 018 inherits a mapping rather than discovering one.
 - ADR-0009 and ADR-0018 move from `Proposed` to `Accepted`.
 
 ## Out of scope

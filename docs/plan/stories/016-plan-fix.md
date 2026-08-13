@@ -70,6 +70,8 @@ guarantees: deterministic, identity-preserving on legal input, idempotent, and n
 - [ ] Delete `bin/check-plan` and sweep every reference.
 - [ ] Update the hooks, the justfile, the man page, and the completion.
 - [ ] Re-point the whole bats suite at the verb.
+- [ ] Sweep the scaffold payload, whose gate placeholders resolve to the old name until this story
+      changes what they resolve to.
 
 ## Rabbit holes
 

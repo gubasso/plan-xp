@@ -26,16 +26,16 @@ $ plan velocity
 ## Core
 
 One entry point over one parser, resolving one plan directory. Every view is a read, exactly one verb
-writes — `fix`, and only rank order inside a lane file — nothing stores derived state, and `validate`
-is the only verb that gates.
+writes the record — `fix`, and only rank order inside a lane file — nothing stores derived state, and
+`validate` is the only verb that gates.
 
 ## Out of scope
 
 - A second plan store. Boards, graphs, and rollups are rendered on demand and never committed.
 - A back-index of epic membership. Membership runs from the entry to the document and is found by
   searching the lane files.
-- A second write path. `fix` repairs rank order and nothing else, no view invokes it, and no verb
-  creates a file inside a plan zone.
+- A second write path. `fix` repairs rank order and nothing else, no view invokes it, and no member
+  of this epic creates a file inside a plan zone.
 - A second rendering target. The terminal is the only one, and no writer emits a data format, because
   the record already is one.
 - A second way to name the zone. The config declares it, the argument overrides it, and a flag or an
@@ -79,4 +79,5 @@ writes, and every panel is legible with the optional tools absent and the escape
 
 ## Revisions
 
-None.
+- 2026-08-13: the write no-go and the Core sentence were scoped to this epic's members when epic 021
+  opened, so a verb that creates a zone is not read as a contradiction of a rule about reading one.
