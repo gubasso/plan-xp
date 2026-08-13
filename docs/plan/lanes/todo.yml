@@ -7,15 +7,6 @@
 lane: todo
 stories:
 
-  - id: "030"
-    slug: the-machine-format-and-the-cached-plan
-    type: chore
-    points: 2
-    summary: "Records three decisions before the code that assumes them: where a machine format may live, what separates a cached plan from a second store, and why one verb resolves a single epic while another summarises them all. Each carries the options it beat."
-    needs: []
-    epic: "029"
-    tags: [governance]
-
   - id: "031"
     slug: the-record-library-answers-eligibility-and-order
     type: story

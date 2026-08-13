@@ -113,11 +113,22 @@ script retry something that will never succeed.
 stdout carries data and stderr carries terminal UX. `plan version` prints one bare string and
 nothing else, so a caller can capture it without stripping a banner.
 
+## A machine format is verb-local
+
+There is no global `--json` and there will not be one. A verb offers a machine format only when its
+answer has a shape worth fixing, and offering it obliges that verb to ship a schema under
+`share/schema/` and a case that validates its output against it. A drawing has no such shape, and
+`plan next` already prints one line of separated fields, so neither gains a flag.
+
+The reasoning, and the global flag it rejects, is
+[ADR-0027](../decisions/ADR-0027-a-machine-format-is-a-flag-on-the-verbs-that-have-structure.md). A
+caller reads `--help` to learn whether a given verb has one.
+
 ## Unresolved
 
 - `--rank-slots` has no obvious home in the verb vocabulary. It is a reporting mode of a validation
   program, and the verb it becomes is not decided.
 - The completion script parses `plan help` output to discover verbs, which couples a user-facing
   format to a machine consumer. A machine-readable verb list is the right fix and does not exist.
-- Nothing in the frame yet handles a global `--json` or `--plain`, and adding them after several
-  verbs exist is harder than adding them before.
+- `--plain` has no stated policy. The colour rule decides when colour carries data, and whether a
+  caller may switch it off by flag rather than by environment is not decided.

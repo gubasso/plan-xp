@@ -20,16 +20,16 @@ on a record that passed every gate. An iteration anchor is a decision, not a fac
 Chosen option: the file is required at the project root, and its absence is a linter failure.
 
 Inference is rejected for the reason ADR-0006 rejected parsing charter prose: a derived anchor
-produces a series that is wrong and looks right. Per-reader degradation is rejected because it
-spreads one missing decision across every consumer.
+produces a series that is wrong and looks right. Per-reader degradation spreads one missing decision
+across every consumer.
 
 Absence is a failure rather than a warning: a warning is reserved for what the writer can repair, and
 no tool can supply an anchor or a plan directory. ADR-0019 splits which failure it is — a zone named
-on the command line with no config above it is a check that did not hold, and a bare verb that finds
-no config at all is a usage error, because nothing was named for it to judge.
+on the command line with no config above it is a failed check, and a bare verb that finds no config
+at all is a usage error, because nothing was named for it to judge.
 
-The ownership split holds. The linter owns presence — of the file and of the three keys, all flat
-mappings inside the subset it already parses. The schema keeps owning types, the date format, and the
+The linter owns presence — of the file and of the three keys, all flat mappings inside the subset it
+already parses. The schema keeps owning types, the date format, and the
 path patterns, so a zone with no schema runner still fails on a missing anchor rather than reporting
 a skipped check.
 

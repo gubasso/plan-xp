@@ -294,6 +294,17 @@ repos:
         files: '^(bin/check-plan|docs/)'
         pass_filenames: false
 
+      # The decision records carry rules AGENTS.md states in prose, and the bats
+      # hook below fires on the program rather than on docs/. Without its own
+      # trigger a record could land over budget or with a supersession pointing
+      # at nothing, and no gate would run against the commit that did it.
+      - id: plan-decisions
+        name: the decision records hold their stated shape
+        entry: bats test/decisions.bats
+        language: system
+        files: '^(docs/decisions/|docs/explanation/command-surface\.md|test/decisions\.bats)'
+        pass_filenames: false
+
       # The journey case installs this checkout into a temporary prefix and
       # drives the installation, so every file an install carries is a file this
       # suite can fail on — the completion and the man page among them.
