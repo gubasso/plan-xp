@@ -44,4 +44,4 @@ nobody here can update.
 
 ## Status
 
-Proposed
+Accepted

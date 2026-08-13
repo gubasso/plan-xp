@@ -12,7 +12,7 @@ by construction, so the first entry is always eligible. Open its story under
 ## What bounds it
 
 `charter.md` states the outcome, the pillars every story is judged against, and
-the no-gos. `config.yml` carries the two path keys and the iteration cadence a
+the no-gos. `.plan-xp.yml` at your project root carries the plan directory and the iteration cadence a
 tool reads. An entry may name an epic under `epics/`, which holds an end state no
 single story delivers.
 

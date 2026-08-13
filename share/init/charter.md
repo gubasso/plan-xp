@@ -15,5 +15,5 @@
 ## Iteration
 
 <A cadence such as two weeks, and what the project does with it. Keep one
-cadence; changing it restarts the velocity series. `config.yml` carries the same
+cadence; changing it restarts the velocity series. `.plan-xp.yml` carries the same
 cadence in the form a tool reads.>

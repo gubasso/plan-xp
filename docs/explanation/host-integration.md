@@ -28,29 +28,45 @@ much larger ask than the tool has any right to make.
 An `Amends` path is relative to the project root. So the linter has to know what the project root is,
 and it is given exactly one directory: the zone.
 
-The zone cannot be found from the config, because the config lives inside the zone. So the argument
-locates the zone, and the config states the zone's own depth:
-
-```yaml
-docs_root: _docs
-plan_zone: plan
-```
-
-Stripping `<docs_root>/<plan_zone>` from the tail of the given directory names the root exactly.
+The root is the directory holding `.plan-xp.yml`, found by walking up from the zone. Nothing is
+derived and nothing is computed from the argument's shape:
 
 ```text
 given:      /srv/my-project/_docs/plan
-declared:   _docs/plan
+found:      /srv/my-project/.plan-xp.yml
 root:       /srv/my-project
+declares:   plan_dir: _docs/plan
 ```
 
 This works at any depth and under any documentation-directory name. The alternative — assuming the
-zone sits exactly two directories down — is correct for one common layout and silently wrong for
-every other, and silently wrong is the operative word: it surfaces as an outbound reference that
+zone sits a fixed number of directories down — is correct for one common layout and silently wrong
+for every other, and silently wrong is the operative word: it surfaces as an outbound reference that
 does not resolve, which reads as a broken reference rather than as a misconfigured root.
 
-When no config file is present that two-level assumption is taken anyway, and announced as a warning
-naming the degradation. A record with no config still validates; it is told what was guessed.
+The file is required. A walk that reaches the filesystem root without finding one has no project root
+to offer, and says so rather than guessing. `plan_dir` is then held against the directory that was
+given, so a zone that moved without the declaration following it is caught where it happened.
+
+## What plan-xp writes, and what it never touches
+
+`plan init` writes exactly two things: `.plan-xp.yml` at the project root, and the zone `plan_dir`
+names. Both are paths it creates. It never writes to a file it did not create, in any mode.
+
+Inside a zone it created, plan-xp owns one document: `AGENTS.md`, the statement of the method itself.
+It lands there because the zone is the only directory plan-xp made, and therefore the only place it
+may put a file of its own. It is self-sufficient by construction — no relative link, no dependency on
+a plan-xp checkout, and the gate commands substituted from what the installed build carries — so an
+agent working in the host has the rules and not only the record. Under create-only, a project that
+writes its own is left alone.
+
+That rule is what bounds the one assumption above to a directory. A host's agent file and its
+`.pre-commit-config.yaml` are read at most, and what belongs in them is printed for a person to
+place. `--markdownlint` writes into `.markdownlint/` on request, under the same create-only rule, and
+refuses when a config the host already discovers sets MD043 — a shape config that cannot win is a
+gate that is not one.
+
+There is no `--force` and no overwrite. A charter someone wrote is not recoverable through this
+tool, so the escape is deleting the file and re-running, done deliberately.
 
 ## The two directions
 
@@ -61,9 +77,9 @@ what a session reads instead of guessing.
 `Amends` is outbound. It names the documents this work must leave changed, and it is a promise made
 before implementation about where the durable statement of the new behaviour will end up.
 
-Both name paths relative to the project root. Neither is confined to the docs root: a project whose
-documentation lives in `_docs/` may perfectly well need to reference product knowledge elsewhere in
-its tree, and `docs_root` locates the zone rather than fencing what may be referenced.
+Both name paths relative to the project root. Neither is confined to the documentation directory: a
+project whose documentation lives in `_docs/` may perfectly well need to reference product knowledge
+elsewhere in its tree, and `plan_dir` locates the zone rather than fencing what may be referenced.
 
 ## A story is a diff, a durable document is a state
 
@@ -95,8 +111,10 @@ Gated, by the linter:
 - Every `Amends` path is relative. An absolute path is rejected on its shape alone, because it
   resolves on one machine only.
 - Every `Amends` path resolves against the computed project root, in stories and epics alike.
-- The declared suffix actually ends the directory given, so a stale `docs_root` is caught rather
-  than silently producing a wrong root.
+- A config exists above the zone, and declares all three keys. Absence is a failure, not a warning:
+  no tool can supply a plan directory or an iteration anchor on a project's behalf.
+- The declared `plan_dir` names the directory given, so a stale declaration is caught rather than
+  silently producing a wrong root.
 
 Not gated, deliberately:
 
@@ -114,7 +132,8 @@ Every one of those is a review responsibility, and they are listed as such in th
 
 - `Governed by` being unchecked is an asymmetry with `Amends` that has no principled defence, only a
   scope one. A project can misspell a source path and nothing notices.
-- Nothing prevents a project from declaring a `docs_root` that does not exist. The suffix check
-  proves the zone sits where the config says, not that the documentation directory is real.
+- The walk stops at the first `.plan-xp.yml` above the zone. A project nested inside another that
+  also uses plan-xp resolves against whichever root is nearer, and nothing warns that a second one
+  exists further up.
 - A reference into a sibling repository has no expression at all. Paths are project-relative by
   construction, so a monorepo splits cleanly and a two-repository arrangement does not.

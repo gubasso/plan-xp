@@ -13,7 +13,7 @@ fact it checks is local: an entry either has an `outcome` or it does not, and wh
 depends only on which file it is in.
 
 [`plan-config.schema.json`](../../share/schema/plan-config.schema.json) does the same for
-`config.yml`.
+`.plan-xp.yml`, whose presence and required fields the linter owns and whose types it does not.
 
 [`check-plan`](../../bin/check-plan) validates what no single file can answer: whether an id is
 unique across five files, whether a story file exists for an entry, whether a dependency graph has a

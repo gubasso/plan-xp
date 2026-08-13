@@ -43,4 +43,4 @@ accepted for the cadence. The story file stays the source of truth.
 
 ## Status
 
-Proposed
+Accepted

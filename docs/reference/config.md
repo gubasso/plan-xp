@@ -1,7 +1,7 @@
 # Config
 
-`<plan zone>/config.yml` carries what a tool needs and the record cannot supply. Every key is
-required and none has a default.
+`.plan-xp.yml` at the project root carries what a tool needs and the record cannot supply. Every key
+is required and none has a default.
 
 The file is validated by
 [`share/schema/plan-config.schema.json`](../../share/schema/plan-config.schema.json), which sets
@@ -11,34 +11,32 @@ The file is validated by
 
 | Key                     | Type                | Relative to      | What it states                       |
 | ----------------------- | ------------------- | ---------------- | ------------------------------------ |
-| `docs_root`             | relative path       | the project root | where the project keeps documents    |
-| `plan_zone`             | relative path       | `docs_root`      | where this zone sits inside them     |
+| `plan_dir`              | relative path       | the project root | where this zone sits                 |
 | `iteration.start`       | ISO date            | —                | the first day of the first iteration |
 | `iteration.length_days` | integer, at least 1 | —                | the iteration length in days         |
 
 ```yaml
-docs_root: docs
-plan_zone: plan
+plan_dir: docs/plan
 iteration:
   start: "2026-08-17"
   length_days: 14
 ```
 
-A project whose documentation root is `_docs` writes `docs_root: _docs`. A project that nests the
-zone deeper writes `plan_zone: work/plan`. Both are ordinary, and neither is more correct than the
-other.
+A project whose documentation directory is `_docs` writes `plan_dir: _docs/plan`. A project that
+nests the zone deeper writes `plan_dir: docs/work/plan`. Both are ordinary, and neither is more
+correct than the other.
 
 ## Why there is no default
 
 A default here would be plan-xp asserting a directory layout it deliberately does not assume.
 `docs/plan` is the most common answer and it is still an answer a project gives, not one the tool
-gives on the project's behalf. A value nobody wrote down is a value nobody can be wrong about, and
-an outbound reference resolving against a silently guessed root fails in a way that looks like a
-broken reference rather than like a missing setting.
+gives on the project's behalf. A value nobody wrote down is a value nobody can be wrong about, and an
+outbound reference resolving against a silently guessed root fails in a way that looks like a broken
+reference rather than like a missing setting.
 
 ## What a path may contain
 
-Both path keys accept one or more segments of `A-Z a-z 0-9 _ . -` joined by single slashes.
+`plan_dir` accepts one or more segments of `A-Z a-z 0-9 _ . -` joined by single slashes.
 
 Rejected, and why:
 
@@ -47,33 +45,31 @@ Rejected, and why:
   spelling;
 - a `.` or `..` segment, for the same reason.
 
-## What the keys are for
+## Where the file sits, and what that buys
 
-They are not how the zone is found. The zone is found by the argument, because `config.yml` lives
-inside the zone and cannot bootstrap its own location.
+The project root is the directory holding this file. Nothing is derived: a reader walks up from the
+zone it was handed until it finds `.plan-xp.yml`, and the directory it stops in is the root every
+`Amends` path resolves against. See [Host integration](../explanation/host-integration.md).
 
-What they state is the zone's own depth. Stripping `<docs_root>/<plan_zone>` from the tail of the
-given directory names the project root exactly, at any depth and under any documentation-directory
-name. That root is what an `Amends` path resolves against; see
-[Host integration](../explanation/host-integration.md).
+The name is hidden and carries the product rather than the command, because `plan.yml` at a project
+root reads as a plan document in a repository whose subject is plans.
 
 ## Diagnostics
 
-| Condition                                            | Class   | Effect                                    |
-| ---------------------------------------------------- | ------- | ----------------------------------------- |
-| the declared suffix does not end the given directory | failure | exits non-zero, naming both values        |
-| the file is absent                                   | warning | the root is guessed two levels up         |
-| a key is missing or malformed                        | failure | reported by the schema, not by the linter |
+| Condition                                             | Class   | Effect                                    |
+| ----------------------------------------------------- | ------- | ----------------------------------------- |
+| no `.plan-xp.yml` at or above the zone                | failure | exits non-zero; no root is guessed        |
+| a required key is absent                              | failure | exits non-zero, naming the field          |
+| `plan_dir` names a directory other than the one given | failure | exits non-zero, naming both               |
+| a key is present but malformed                        | failure | reported by the schema, not by the linter |
 
-The absent-file case is deliberately a warning rather than a failure. Making the file mandatory to
-the linter is a separate decision, recorded as
-[ADR-0009](../decisions/ADR-0009-the-config-file-is-required.md) and not yet taken. Until it is, a
-record written before the keys existed keeps working, and the guess is announced rather than made
-silently.
+Presence is the linter's half of the split and types are the schema's, so a zone with no schema
+runner still fails on a missing anchor rather than reporting a skipped check. The reasoning is
+[ADR-0009](../decisions/ADR-0009-the-config-file-is-required.md).
 
 ## What reads it
 
-Today, only the project-root computation. `iteration` is read by nothing that ships in this build:
-it is the anchor a velocity view needs, and that view is
-[a story](../plan/stories/012-plan-velocity.md), not a command. It is validated now so that a
-record written today is already correct when the view arrives.
+Today, the project-root computation and the zone agreement. `iteration` is read by nothing that ships
+in this build: it is the anchor a velocity view needs, and that view is
+[a story](../plan/stories/012-plan-velocity.md), not a command. It is validated now so that a record
+written today is already correct when the view arrives.

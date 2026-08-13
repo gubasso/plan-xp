@@ -5,6 +5,7 @@ stories:
     slug: secure-session-storage
     type: story
     points: 2
+    summary: "Makes a session survive a process restart without ever writing a token in plaintext: the stored value is opaque at rest and the restarted process still recovers the session it had."
     needs: []
     epic: "014"
     outcome: done

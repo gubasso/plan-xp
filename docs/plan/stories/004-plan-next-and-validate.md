@@ -59,6 +59,8 @@ never gates. Whatever 003 decides about the parser, both verbs read the record t
 - `docs/explanation/command-surface.md` — the frame this story fills in, and why the reduction of
   `bin/` waits for 016.
 - `docs/reference/story-headings.md` — every entry has exactly one story file whose H1 is the title.
+- `docs/plan/stories/003-share-the-record-parser/measurement.md` — the extractable surface, the
+  recommendation to extract, and the one interface decision it hands to this story.
 
 ## Amends
 

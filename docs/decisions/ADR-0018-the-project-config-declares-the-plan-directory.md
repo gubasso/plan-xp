@@ -42,4 +42,4 @@ root reads as a plan document in a repository whose subject is plans.
 
 ## Status
 
-Proposed
+Accepted

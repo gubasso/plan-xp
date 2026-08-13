@@ -5,6 +5,7 @@ stories:
     slug: oauth-hardening
     type: story
     points: 3
+    summary: "Rejects an identity token whose stable subject claim cannot be established, and names the missing claim in the diagnostic without echoing any token contents. Hardening the verifier, not adding a provider."
     needs: ["009"]
     epic: "014"
     tags: [security]

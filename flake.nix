@@ -117,7 +117,7 @@
           check-jsonschema --schemafile share/schema/plan-lane.schema.json \
             share/example/docs/plan/lanes/*.yml docs/plan/lanes/*.yml
           check-jsonschema --schemafile share/schema/plan-config.schema.json \
-            share/example/docs/plan/config.yml share/init/config.yml docs/plan/config.yml
+            share/example/.plan-xp.yml share/init/plan-xp.yml .plan-xp.yml
           check-jsonschema --schemafile share/schema/plan-lane.schema.json \
             share/init/lanes/*.yml
 

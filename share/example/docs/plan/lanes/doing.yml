@@ -5,4 +5,5 @@ stories:
     slug: profile-composition
     type: story
     points: 2
+    summary: "Composes a base profile with exactly one environment override, so the shown view carries the override without losing the base values underneath it. One override, not a precedence chain."
     needs: ["002"]

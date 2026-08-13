@@ -18,5 +18,5 @@ worked example of a plan zone rather than as a real product.
 
 ## Iteration
 
-Two weeks. The cadence is stated here for a reader and in `config.yml` for a
+Two weeks. The cadence is stated here for a reader and in `.plan-xp.yml` for a
 tool; changing it restarts the velocity series.

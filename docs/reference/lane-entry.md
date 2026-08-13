@@ -14,6 +14,7 @@ stories:
     slug: release-readiness
     type: story
     points: 2
+    summary: "Fails a release early when the version and the changelog disagree, naming the mismatch and the edit that repairs it."
     needs: ["006"]
     epic: "014"
     tags: [release]
@@ -27,16 +28,31 @@ stories:
 | `slug`         | yes                  | lowercase kebab                | a cache of the story filename suffix                   |
 | `type`         | yes                  | `story`, `spike`, `chore`      | decides the Example-fence gate                         |
 | `points`       | yes                  | `1`, `2`, `3`                  | units of irreducible human judgment                    |
+| `summary`      | yes                  | quoted string, 60–400 chars    | what the entry is, in one line                         |
 | `needs`        | no                   | flow sequence of ids, unique   | ids that must close before this entry is eligible      |
 | `epic`         | no                   | one id                         | a gated reference to a document under `epics/`         |
 | `tags`         | no                   | flow sequence of slugs, unique | free labels; nothing gates on a tag                    |
 | `outcome`      | in `closed.yml` only | `done`, `cut`, `reshaped`      | required there, forbidden elsewhere                    |
 | `closed`       | in `closed.yml` only | ISO date                       | required there, forbidden elsewhere                    |
 | `succeeded_by` | with `reshaped` only | one id                         | required when `outcome: reshaped`, forbidden otherwise |
-| `note`         | no                   | free prose                     | nothing parses it                                      |
+| `note`         | no                   | free prose                     | how the entry is being handled                         |
 
 `id` is quoted because an unquoted `007` is octal 7 under YAML 1.1. `needs` and `tags` use flow
 style on one line so a complete edge stays greppable.
+
+## Summary against note
+
+They divide by subject. `summary` says what the work is, and every entry has one. `note` says how the
+entry is being handled — why it is parked, who is waiting on it, what to know before picking it up —
+and most entries have none.
+
+Write the summary double-quoted and on one line. An unquoted scalar carrying a colon is valid to the
+linter's parser and invalid to YAML, and a folded scalar that wraps is outside the canonical subset
+entirely. The floor is 60 characters because a restatement shorter than that is the title again; the
+cap is 400 because a story that needs more prose already has a file for it.
+
+Both bounds are the schema's. The linter records the field and judges none of it, so an overlong
+summary is caught where every other local shape is.
 
 There is no `status` field and no `priority` field. Membership is the filename and ranking is the
 sequence position, so both would be a second store of a fact the record already holds.

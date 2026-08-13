@@ -6,11 +6,13 @@ stories:
     slug: proxy-guide
     type: chore
     points: 1
+    summary: "Documents the supported proxy path as the smallest invocation that works, so an operator configures it without reconstructing the flag set from the reference. A guide, not a new capability."
     needs: ["002"]
 
   - id: "009"
     slug: release-readiness
     type: story
     points: 2
+    summary: "Fails a release early when the version and the changelog disagree, naming the mismatch and the edit that repairs it, so the disagreement is caught before the artifact is cut rather than after."
     needs: ["006"]
     tags: [release]

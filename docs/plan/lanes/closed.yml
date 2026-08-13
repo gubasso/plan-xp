@@ -1,3 +1,55 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
 lane: closed
-stories: []
+stories:
+
+  - id: "005"
+    slug: the-project-config-file
+    type: story
+    points: 3
+    summary: "Moves the project config to .plan-xp.yml at the project root, collapses docs_root and plan_zone into one plan_dir key, and makes the file required: the root is the directory holding it, so nothing is derived and an absent config fails rather than guessing two levels up."
+    needs: []
+    epic: "001"
+    tags: [governance]
+    outcome: done
+    closed: "2026-08-13"
+
+  - id: "006"
+    slug: the-lane-entry-carries-a-summary
+    type: story
+    points: 2
+    summary: "Gives every lane entry a required, capped summary, so a lane file says what its entries are and a board renders or an agent triages without opening one story document per row. The schema owns both bounds; the linter judges none of it."
+    needs: []
+    epic: "001"
+    tags: [governance]
+    outcome: done
+    closed: "2026-08-13"
+
+  - id: "003"
+    slug: share-the-record-parser
+    type: spike
+    points: 1
+    summary: "Measures how much of check-plan would actually move into a shared library, by function and by consuming verb, so the choice between extracting a sourced parser and shelling out is made on a number rather than a preference."
+    needs: []
+    epic: "001"
+    outcome: done
+    closed: "2026-08-13"
+
+  - id: "018"
+    slug: plan-init
+    type: story
+    points: 3
+    summary: "Scaffolds a validated plan zone from one command. Create-only: every destination is checked before the first byte, an existing path is reported and left alone, and the emitted zone is validated by the linter shipping beside it."
+    needs: ["005"]
+    epic: "021"
+    outcome: done
+    closed: "2026-08-13"
+
+  - id: "019"
+    slug: the-scaffold-teaches-an-agent
+    type: story
+    points: 2
+    summary: "Ships a self-sufficient method document into the zone, so an agent in an adopting project can write a story, move a lane entry, and run the gate with no network and no plan-xp checkout. Gate names are substituted at emission, never written in prose."
+    needs: ["006", "018"]
+    epic: "021"
+    outcome: done
+    closed: "2026-08-13"

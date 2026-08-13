@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../schema/plan-config.schema.json
+#
+# This worked example is a whole project, not a bare zone: share/example is the
+# project root, and this file sitting here is what says so. plan_dir is this
+# root's path to the zone, which is what an Amends path resolves against.
+plan_dir: docs/plan
+iteration:
+  start: "2026-07-06"
+  length_days: 14

@@ -39,6 +39,8 @@ removes exactly what the manifest names.
 its own heading, the verbs it does not — every one of those is a story in
 [this project's own plan record](./docs/plan/), not a missing feature.
 
+`plan init` scaffolds a zone into a project that has none, writing only paths it creates.
+
 Record validation ships today as `check-plan`, a dependency-free cross-file
 linter that needs only bash, coreutils, grep, sed, and awk:
 

@@ -71,7 +71,9 @@ guarantees: deterministic, identity-preserving on legal input, idempotent, and n
 - [ ] Update the hooks, the justfile, the man page, and the completion.
 - [ ] Re-point the whole bats suite at the verb.
 - [ ] Sweep the scaffold payload, whose gate placeholders resolve to the old name until this story
-      changes what they resolve to.
+      changes what they resolve to. `plan::init::gate` in `libexec/commands/cmd_init.sh` is where the
+      two names are chosen, and `method::the_gate_it_names_is_the_gate_this_build_ships` is the case
+      that must change with them.
 
 ## Rabbit holes
 

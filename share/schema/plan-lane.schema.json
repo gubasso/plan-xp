@@ -56,7 +56,7 @@
     "story": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "slug", "type", "points"],
+      "required": ["id", "slug", "type", "points", "summary"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "slug": {
@@ -100,9 +100,16 @@
           "$ref": "#/$defs/id",
           "description": "Required when outcome is reshaped and forbidden otherwise."
         },
+        "summary": {
+          "type": "string",
+          "minLength": 60,
+          "maxLength": 400,
+          "pattern": "^[^\\n\\r\\t ][^\\n\\r]*[^\\n\\r\\t ]$",
+          "description": "One capped paragraph restating what this entry is, so a lane file answers without a file read per row. The story document stays the source of truth; this is a restatement of it and never a second specification. Double-quote it: an unquoted scalar carrying a colon is valid to the linter's parser and invalid to YAML. One line, no leading or trailing whitespace, because the record is parsed by a flat canonical subset."
+        },
         "note": {
           "type": "string",
-          "description": "Free prose. Nothing parses it."
+          "description": "Free prose about the entry's handling rather than about its subject — why it is parked, who is waiting on it, what a reader should know before picking it up. What the work is belongs in summary. Nothing parses it."
         }
       },
       "allOf": [

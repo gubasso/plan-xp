@@ -19,21 +19,29 @@ $ grep -c MD043 .markdownlint-cli2.jsonc
 0
 ```
 
-## 2. Copy both configurations
+## 2. Land both configurations
 
 `MD043` takes one `headings` array, so two shapes need two files and two hook entries. There is no
 way to express both in one.
 
 ```bash
-PLAN_XP_DATA="$(dirname "$(dirname "$(command -v check-plan)")")/share/plan-xp"
-mkdir -p .markdownlint
-cp "$PLAN_XP_DATA"/init/markdownlint/*.jsonc .markdownlint/
+plan init --plan-dir docs/plan --markdownlint
 ```
+
+All three together or none: `--markdownlint` writes the two configs into `.markdownlint/`, checks the
+precondition above and refuses when a discovered config already sets `MD043`, and prints the hook
+entries that make the configs into gates. Two configs with no hook entries is a shape nothing
+enforces, and a reader who copied only the configs would believe otherwise.
+
+Like every other path `init` writes, an existing config is reported and left alone.
 
 ## 3. Add the hook entries
 
-Substitute your own `<docs_root>/<plan_zone>` for the placeholder. There is no default here, for the
-same reason the config has none.
+`--markdownlint` printed them, with your zone already substituted. `plan init --plan-dir <path>
+--print-hooks` prints the full fragment on its own, writes nothing, and is safe to re-run against a
+zone that already exists.
+
+There is no default zone in either, for the same reason the config has none.
 
 ```yaml
 - repo: https://github.com/DavidAnson/markdownlint-cli2

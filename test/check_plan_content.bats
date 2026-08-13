@@ -199,10 +199,65 @@ setup() {
   assert_success
 }
 
-@test "noepics: a record with no epic, no epics directory, and no config still passes" {
+@test "noepics: a record with no epic and no epics directory still passes" {
   zone="$(copy_fixture noepics)"
   sed -i '/^    epic: "014"$/d' "$zone"/lanes/*.yml
-  rm -r "$zone/epics" "$zone/config.yml"
+  rm -r "$zone/epics"
   run "$CHECK" "$zone"
   assert_success
+}
+
+# The summary is bounded entirely by the schema, so three of these four cases ask
+# check-jsonschema rather than the linter. The fourth is the linter's whole share
+# of the field: it records it and judges none of it.
+
+@test "summary_required: an entry with no summary fails the schema" {
+  zone="$(copy_fixture nosummary)"
+  sed -i '/^    summary: /d' "$zone/lanes/doing.yml"
+
+  run schema_check "$zone/lanes/doing.yml"
+  assert_failure
+  assert_output --partial 'summary'
+}
+
+@test "summary_cap: a summary of 401 characters fails and one of 400 passes" {
+  zone="$(copy_fixture cap)"
+
+  write_summary "$zone/lanes/doing.yml" "$(head_chars 400)"
+  run schema_check "$zone/lanes/doing.yml"
+  assert_success
+
+  write_summary "$zone/lanes/doing.yml" "$(head_chars 401)"
+  run schema_check "$zone/lanes/doing.yml"
+  assert_failure
+}
+
+# A two-line summary is refused whichever way it is spelled, and the two
+# spellings are caught by different halves of the split. A literal block keeps
+# its newline, so the schema's pattern rejects the value. A folded block collapses
+# to one line the schema accepts, and is refused a step earlier: the continuation
+# line is not in the canonical subset the linter parses. Asserting only the first
+# would leave the shape a writer actually reaches for untested.
+@test "summary_single_line: a summary spanning two lines is refused, either spelling" {
+  zone="$(copy_fixture twoline)"
+
+  block_summary "$zone/lanes/doing.yml" '|-'
+  run schema_check "$zone/lanes/doing.yml"
+  assert_failure
+
+  zone="$(copy_fixture twolinefolded)"
+  block_summary "$zone/lanes/doing.yml" '>-'
+  run schema_check "$zone/lanes/doing.yml"
+  assert_success
+
+  run "$CHECK" "$zone"
+  assert_failure
+  assert_output --partial 'not in canonical form'
+}
+
+@test "summary_accepted: the linter reports no unknown-field error for a summary" {
+  zone="$(copy_fixture accepted)"
+  run "$CHECK" "$zone"
+  assert_success
+  refute_output --partial "unknown field 'summary'"
 }

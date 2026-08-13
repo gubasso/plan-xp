@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=share/schema/plan-config.schema.json
+plan_dir: docs/plan
+iteration:
+  start: "2026-08-17"
+  length_days: 14

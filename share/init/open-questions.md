@@ -6,8 +6,6 @@ nothing belongs in a drafts workspace, and the linter rejects one that has no
 
 `Blocks:` is a comma-separated id list before an optional em dash and its reason.
 
-## Q-001 — <the question?>
-
-Raised: <when and in what context>.
-Blocks: <004, 005> — <why these ids cannot proceed>.
-Exit: <ADR | story revision | measurement>, <what closes it>.
+Start from `templates/question.md` in the plan-xp data directory. It is kept out
+of this file on purpose: its placeholder ids name no entry, so a zone that shipped
+with the question already in it would fail the linter on its first run.

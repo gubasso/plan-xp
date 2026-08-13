@@ -7,6 +7,8 @@ plan - work with a project's plan zone
 # SYNOPSIS
 
 *plan* [--help] [--version] <command> [<args>]++
+*plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
+	[--markdownlint] [--print-hooks] [--dry-run]++
 *check-plan* [--rank-fix|--rank-slots] <plan-dir>
 
 # DESCRIPTION
@@ -25,6 +27,43 @@ their own heading and are not available.
 
 *help*
 	Print usage, the commands this build ships, and the commands it does not.
+
+*init*
+	Scaffold a plan zone. Writes _.plan-xp.yml_ at the project root and the
+	zone's documents, five lane files, and empty _stories/_ directory. It is
+	create-only: a path that exists is reported and left alone, every
+	destination is checked before the first byte, and a second run over a
+	complete zone writes nothing and exits 0. It never creates _epics/_, never
+	writes a first story, and never writes to a file it did not create. The
+	emitted zone is validated by the *check-plan* shipped beside it; when that
+	program is absent the check is reported as skipped rather than passing
+	silently.
+
+	*--root* <dir>
+		The project root. Defaults to the working directory and is
+		never discovered, so the command cannot write into a parent
+		project by surprise.
+
+	*--plan-dir* <path>
+		The zone, relative to the root. There is no default. When it is
+		absent and stdin is a terminal the command asks; when stdin is
+		not a terminal the invocation is wrong and exits 2.
+
+	*--iteration-start* <date>
+		The iteration anchor. Defaults to the day the command runs,
+		which is the only non-deterministic thing it does.
+
+	*--markdownlint*
+		Write the two heading-shape configs, refuse when a discovered
+		markdownlint config already sets MD043, and print the hook
+		entries that make the configs into gates. All three or none.
+
+	*--print-hooks*
+		Print the pre-commit fragment on stdout with the zone
+		substituted, writing nothing.
+
+	*--dry-run*
+		Report every line it would write, and write nothing.
 
 *version*
 	Print the version string on stdout and nothing else.
@@ -59,23 +98,20 @@ would be this program asserting a directory layout it has no business asserting.
 
 # THE CONFIG FILE
 
-_<plan-dir>/config.yml_ carries what a tool needs and the record cannot supply.
-Every key is required and none has a default.
+_.plan-xp.yml_ at the project root carries what a tool needs and the record
+cannot supply. Every key is required and none has a default.
 
-*docs_root*
-	Path from the project root to the project's documentation directory.
-
-*plan_zone*
-	Path from the documentation directory to the plan zone.
+*plan_dir*
+	Path from the project root to the plan zone.
 
 *iteration*
 	A mapping with _start_ and _length_days_, the window velocity is summed
 	over.
 
-Together *docs_root* and *plan_zone* state how deep the zone sits, which is how
-the project root is computed. An outbound reference in an *Amends* section
-resolves against that root. Without the file the root is guessed two levels up
-and the guess is announced as a warning.
+The project root is the directory holding the file, found by walking up from the
+plan directory given. An outbound reference in an *Amends* section resolves
+against that root. The file is required: with none above the zone there is no
+root to resolve against, and the linter says so rather than guessing.
 
 # HOST INTEGRATION
 
@@ -99,9 +135,12 @@ that a named path resolves.
 
 # FILES
 
-_<docs_root>/<plan_zone>/_
-	The plan zone: _charter.md_, _config.yml_, _open-questions.md_,
-	_lanes/_, _stories/_, and _epics/_.
+_.plan-xp.yml_
+	The project config, at the project root.
+
+_<plan_dir>/_
+	The plan zone: _charter.md_, _open-questions.md_, _lanes/_,
+	_stories/_, and _epics/_.
 
 _$PREFIX/share/plan-xp/example/_
 	A worked project a reader can run the linter against.

@@ -10,6 +10,7 @@ stories:
     slug: plan-next-and-validate
     type: story
     points: 2
+    summary: "Builds the verb frame — one entry point, one plan directory argument, three exit codes — and the first two verbs. next answers what to start in one parseable line, validate answers whether the record is coherent, and neither writes anything."
     needs: ["003"]
     epic: "001"
 
@@ -17,6 +18,7 @@ stories:
     slug: the-plan-directory-is-discovered
     type: story
     points: 2
+    summary: "Discovers the plan directory by walking up for .plan-xp.yml, so a verb runs from anywhere inside a project. The argument stays an override, and a bare verb that finds no config is a usage error rather than a failed check."
     needs: ["004", "005"]
     epic: "001"
 
@@ -24,6 +26,7 @@ stories:
     slug: the-adoption-journey-is-gated
     type: story
     points: 2
+    summary: "Proves the adoption journey a reader is told to take, from an installation rather than from this checkout: install, init, gate, write a story as the method teaches, gate again, next, and a checkout that stayed untouched throughout."
     needs: ["004", "017", "019"]
     epic: "021"
 
@@ -31,6 +34,7 @@ stories:
     slug: plan-fix
     type: story
     points: 2
+    summary: "Turns the rank repair into a verb and reduces bin/ to one command. The writer's four guarantees are unchanged and are proven against the verb; check-plan goes, and no alias is kept because nothing outside this repository depends on the name."
     needs: ["004"]
     epic: "001"
 
@@ -38,6 +42,7 @@ stories:
     slug: plan-doctor
     type: story
     points: 3
+    summary: "Reports whether the environment a plan zone needs is actually present — the record, the optional tools, the gates that claim to run — so a silently skipped check is visible rather than indistinguishable from a passing one."
     needs: ["004"]
     epic: "001"
 
@@ -45,6 +50,7 @@ stories:
     slug: the-render-toolkit
     type: story
     points: 3
+    summary: "Builds the shared rendering toolkit every panel draws through, so a bar, a column, and a truncation have one implementation, and every view stays legible with the optional tools absent and the escapes stripped."
     needs: ["004"]
     epic: "001"
 
@@ -52,6 +58,7 @@ stories:
     slug: plan-flow
     type: story
     points: 3
+    summary: "Reports how work actually moved through the lanes over time, derived from repository history rather than from stored state, so cycle time is a measurement of the record rather than a second thing to keep updated."
     needs: ["004"]
     epic: "001"
 
@@ -59,6 +66,7 @@ stories:
     slug: plan-epics
     type: story
     points: 2
+    summary: "Renders each epic with the entries that carry its id, their lanes, and what remains, so an end state is legible without reading every lane file. Membership runs from the entry to the document and is never stored backwards."
     needs: ["004", "006", "007"]
     epic: "001"
 
@@ -66,6 +74,7 @@ stories:
     slug: plan-board
     type: story
     points: 2
+    summary: "Renders the five lanes as a board from the record alone, reading the entry summaries rather than opening a story per row, so the whole state of the work is one command and nothing derived is committed."
     needs: ["004", "006", "007"]
     epic: "001"
 
@@ -73,6 +82,7 @@ stories:
     slug: plan-graph
     type: story
     points: 3
+    summary: "Renders the dependency graph and answers what closing one entry would make eligible, so a sequencing question is asked of the record instead of being reconstructed by eye across five lane files."
     needs: ["004", "007"]
     epic: "001"
 
@@ -80,6 +90,7 @@ stories:
     slug: plan-velocity
     type: story
     points: 2
+    summary: "Sums closed points over the iteration window the config anchors, counting done only — cut delivers nothing and reshaped counts through its successor — and reports unknown with its reason rather than guessing an anchor."
     needs: ["004", "007"]
     epic: "001"
 
@@ -87,6 +98,7 @@ stories:
     slug: the-aging-chart
     type: story
     points: 2
+    summary: "Draws how long the open entries have been waiting, so work that is quietly aging in a lane is visible as a shape rather than as a date a reader has to compute across entries by hand."
     needs: ["007", "013"]
     epic: "002"
 
@@ -94,5 +106,6 @@ stories:
     slug: the-plan-dashboard
     type: story
     points: 2
+    summary: "Composes the dashboard from the verbs that own its panels, so every number on it has exactly one implementation and the composite view computes nothing of its own."
     needs: ["009", "010", "011", "012"]
     epic: "002"

@@ -3,11 +3,11 @@
 # legal ranking in backlog and todo, and close-date sequence in closed.
 # JSON Schema owns one lane file's shape. This script owns cross-file facts.
 #
-# The zone is located by the argument, because config.yml lives inside the zone
-# and cannot bootstrap its own location. The config's two path keys say how deep
-# the zone sits, which is what lets an Amends path resolve against the project
-# root rather than against a guess. Nothing here knows what a host's documents
-# are organised by; it knows only that a declared path must resolve.
+# The zone is located by the argument. The project root is the directory holding
+# .plan-xp.yml, found by walking up from that argument, which is what lets an
+# Amends path resolve against a root that is known rather than derived. Nothing
+# here knows what a host's documents are organised by; it knows only that a
+# declared path must resolve.
 set -euo pipefail
 
 MODE=check
@@ -67,12 +67,12 @@ warn() { # warn <location> <message>
   exit 1
 }
 
-# Two scalars out of config.yml, in the same canonical flat subset the lane
-# parser accepts. It deliberately reads nothing else: growing this into a
-# general YAML reader would put a second parser in a program that has one.
-read_config() { # read_config <key> -> value, empty when absent
-  local key="$1" file="$PLAN_DIR/config.yml"
-  [ -f "$file" ] || return 0
+# Scalars out of .plan-xp.yml, in the same canonical flat subset the lane parser
+# accepts, one level of nesting deep so `iteration.start` is reachable. It
+# deliberately reads nothing else: growing this into a general YAML reader would
+# put a second parser in a program that has one.
+read_config() { # read_config <key|parent.child> -> value, empty when absent
+  local key="$1"
   awk -v key="$key" '
     function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
     function unquote(s) {
@@ -80,37 +80,63 @@ read_config() { # read_config <key> -> value, empty when absent
       return s
     }
     /^[ \t]*#/ || /^[ \t]*$/ { next }
-    index($0, key ":") == 1 {
+    /^[A-Za-z_]+:/ {
+      parent = $0; sub(/:.*$/, "", parent)
       val = $0; sub(/^[A-Za-z_]+:[ \t]*/, "", val)
-      print unquote(trim(val)); exit
+      if (parent == key) { print unquote(trim(val)); exit }
+      next
     }
-  ' "$file"
+    /^[ \t]+[A-Za-z_]+:/ {
+      child = $0; sub(/^[ \t]+/, "", child); sub(/:.*$/, "", child)
+      val = $0; sub(/^[ \t]+[A-Za-z_]+:[ \t]*/, "", val)
+      if (parent "." child == key) { print unquote(trim(val)); exit }
+    }
+  ' "$CONFIG_FILE"
 }
 
-# The project root is what an outbound reference resolves against. The two
-# config keys state the zone's own depth, so stripping <docs_root>/<plan_zone>
-# from the tail of the given directory names the root exactly, at any depth and
-# under any docs-directory name. Without a config file the depth is assumed to be
-# two levels, which is right only for a zone exactly two directories deep, so the
-# assumption is announced rather than made silently. A missing config file is not
-# a failure here: making it one is a separate, recorded decision.
-DOCS_ROOT="$(read_config docs_root)"
-PLAN_ZONE="$(read_config plan_zone)"
-if [ -n "$DOCS_ROOT" ] && [ -n "$PLAN_ZONE" ]; then
-  zone_suffix="${DOCS_ROOT%/}/${PLAN_ZONE%/}"
-  if [ "$PLAN_DIR" = "$zone_suffix" ]; then
-    PROJECT_ROOT="."
-  elif [ "${PLAN_DIR%/"$zone_suffix"}" != "$PLAN_DIR" ]; then
-    PROJECT_ROOT="${PLAN_DIR%/"$zone_suffix"}"
-  else
-    fail "$PLAN_DIR/config.yml" \
-      "docs_root '$DOCS_ROOT' and plan_zone '$PLAN_ZONE' do not end the plan directory given ($PLAN_DIR)"
-    PROJECT_ROOT="$(dirname "$(dirname "$PLAN_DIR")")"
+# The project root is what an outbound reference resolves against, and it is the
+# directory holding the config rather than a depth computed from the argument.
+# The walk starts at the zone so a zone at any depth, under any documentation
+# directory name, finds the same root. Nothing is guessed: a walk that reaches
+# the filesystem root without finding the file has no root to offer, and says so.
+CONFIG_NAME=.plan-xp.yml
+CONFIG_FILE=""
+PROJECT_ROOT=""
+walk="$(cd -P -- "$PLAN_DIR" && pwd)"
+while :; do
+  if [ -f "$walk/$CONFIG_NAME" ]; then
+    PROJECT_ROOT="$walk"
+    CONFIG_FILE="$walk/$CONFIG_NAME"
+    break
   fi
-else
-  warn "$PLAN_DIR" \
-    "no config.yml declaring docs_root and plan_zone; the project root was guessed two levels up"
-  PROJECT_ROOT="$(dirname "$(dirname "$PLAN_DIR")")"
+  [ "$walk" != "/" ] || break
+  walk="$(dirname "$walk")"
+done
+
+if [ -z "$CONFIG_FILE" ]; then
+  fail "$CONFIG_NAME" \
+    "required file is absent at or above $PLAN_DIR — the plan directory and the iteration anchor are decisions, not facts"
+  exit 1
+fi
+
+# Presence is the linter's half of the split; the schema owns every type, the
+# date format, and the path pattern. Each absent field is named, because a reader
+# told only that the file is wrong has to guess which line to write.
+CONFIG_PLAN_DIR="$(read_config plan_dir)"
+for field in plan_dir iteration.start iteration.length_days; do
+  [ -n "$(read_config "$field")" ] || fail "$CONFIG_FILE" "$field is absent"
+done
+
+# A declared plan_dir that names a different directory than the one being checked
+# is a stale declaration, and the report names both so the reader knows which to
+# change. Comparing resolved paths keeps a symlinked or trailing-slash spelling
+# from reading as a disagreement.
+if [ -n "$CONFIG_PLAN_DIR" ]; then
+  declared="$PROJECT_ROOT/${CONFIG_PLAN_DIR%/}"
+  if [ ! -d "$declared" ] || [ "$(cd -P -- "$declared" && pwd)" != "$(cd -P -- "$PLAN_DIR" && pwd)" ]; then
+    fail "$CONFIG_FILE" \
+      "plan_dir '$CONFIG_PLAN_DIR' does not name the plan directory given ($PLAN_DIR)"
+  fi
 fi
 
 parse_lane() { # parse_lane <file> -> line US id US key US value
@@ -192,7 +218,9 @@ for lane in "${LANES[@]}"; do
       points) ;;
       # The schema owns the slug pattern; this only records the reference.
       epic) EPIC_OF[$id]="$val" ;;
-      note | tags) ;;
+      # The schema owns every bound on the summary, and an overlong one breaks
+      # nothing at runtime, so the linter records the field and judges none of it.
+      summary | note | tags) ;;
       outcome) OUTCOME_OF[$id]="$val" ;;
       closed) CLOSED_OF[$id]="$val" ;;
       succeeded_by) SUCC_OF[$id]="$val" ;;

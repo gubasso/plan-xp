@@ -25,8 +25,8 @@ setup() {
   assert_file_exist "$PREFIX_DIR/share/plan-xp/VERSION"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/schema/plan-lane.schema.json"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/schema/plan-config.schema.json"
-  assert_file_exist "$PREFIX_DIR/share/plan-xp/init/config.yml"
-  assert_file_exist "$PREFIX_DIR/share/plan-xp/example/docs/plan/config.yml"
+  assert_file_exist "$PREFIX_DIR/share/plan-xp/init/plan-xp.yml"
+  assert_file_exist "$PREFIX_DIR/share/plan-xp/example/.plan-xp.yml"
   assert_file_exist "$PREFIX_DIR/share/bash-completion/completions/plan"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/install-manifest.txt"
 }

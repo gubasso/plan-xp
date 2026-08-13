@@ -5,4 +5,5 @@ stories:
     slug: supervised-child-runtime
     type: spike
     points: 3
+    summary: "Answers whether a crashed child can restart without losing the request boundary it was serving, by running one crash case and recording the boundary actually observed rather than the one assumed."
     needs: ["002"]

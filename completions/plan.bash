@@ -17,6 +17,21 @@ _plan_completions() {
     return 0
   fi
 
+  # A verb's own flags are completed only where they mean something, so the flag
+  # set stays a property of the verb rather than of the program.
+  if [ "${COMP_WORDS[1]}" = init ]; then
+    case "$prev" in
+      --root | --plan-dir) mapfile -t COMPREPLY < <(compgen -d -- "$cur") ;;
+      --iteration-start) COMPREPLY=() ;;
+      *)
+        mapfile -t COMPREPLY < <(compgen -W \
+          '--root --plan-dir --iteration-start --markdownlint --print-hooks --dry-run' \
+          -- "$cur")
+        ;;
+    esac
+    return 0
+  fi
+
   case "$prev" in
     --help | --version) COMPREPLY=() ;;
     *) mapfile -t COMPREPLY < <(compgen -f -- "$cur") ;;

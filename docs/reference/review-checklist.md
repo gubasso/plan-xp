@@ -28,7 +28,9 @@ Owners: [Stories and estimation](../explanation/stories-and-estimation.md) and
 Owners: [The plan record](../explanation/plan-record.md) and
 [Validation](../explanation/validation.md).
 
-- [ ] All five lane files exist and match the lane schema, and `config.yml` matches its own.
+- [ ] All five lane files exist and match the lane schema, and `.plan-xp.yml` matches its own.
+- [ ] Every entry's `summary` says what the work is, and still describes the story document it
+      restates.
 - [ ] Every id is unique across stories and epics, every entry has one matching story file, and
       dependencies exist without a cycle.
 - [ ] Every `epic` names a document that exists, and no entry serves two end states.
@@ -57,7 +59,7 @@ Owner: [The plan record](../explanation/plan-record.md).
 
 Owner: [Host integration](../explanation/host-integration.md).
 
-- [ ] `docs_root` and `plan_zone` still describe where the zone actually sits.
+- [ ] `plan_dir` still describes where the zone actually sits.
 - [ ] A moved or renamed document has its `Amends` and `Governed by` references updated with it.
 - [ ] A reference names a document that genuinely governs or is genuinely changed. No gate: the
       linter proves the path resolves and nothing more.

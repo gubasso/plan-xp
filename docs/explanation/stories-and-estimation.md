@@ -64,7 +64,7 @@ Read it as the number of judgments one reviewer can absorb per iteration. More a
 raises the review queue rather than this capacity, which is the practical reason the number is worth
 having at all.
 
-The charter states the cadence for a reader and `config.yml` carries it in the form a tool reads.
+The charter states the cadence for a reader and `.plan-xp.yml` carries it in the form a tool reads.
 Changing either restarts the series, because a window of a different length is a different
 measurement.
 

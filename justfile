@@ -53,9 +53,9 @@ test-schema:
         docs/plan/lanes/closed.yml
     nix develop --command check-jsonschema \
         --schemafile share/schema/plan-config.schema.json \
-        share/example/docs/plan/config.yml \
-        share/init/config.yml \
-        docs/plan/config.yml
+        share/example/.plan-xp.yml \
+        share/init/plan-xp.yml \
+        .plan-xp.yml
 
 #   3. every shipped shell file is shellcheck-clean and canonically formatted.
 #      The installers and the completion are shipped files too: the completion is
@@ -151,7 +151,7 @@ test-dist:
         for path in flake.nix flake.lock justfile VERSION man/plan.1 \
             .pre-commit-config.yaml .markdownlint/story.markdownlint-cli2.jsonc \
             install.sh uninstall.sh install-common.sh \
-            docs/plan/config.yml share/schema/plan-lane.schema.json; do \
+            .plan-xp.yml share/schema/plan-lane.schema.json; do \
             printf "%s\n" "$members" | grep -Fxq "$path" || { \
                 printf "release archive is missing %s\n" "$path" >&2; exit 1; }; \
         done'

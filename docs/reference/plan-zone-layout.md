@@ -4,10 +4,10 @@ The shape a project creates inside its own documentation directory. This is a sp
 instantiates, not an index of anything that exists here.
 
 ```text
-<docs_root>/<plan_zone>/
+<plan_dir>/
   README.md             how to read this record
+  AGENTS.md             the method, self-sufficient in the host project
   charter.md            what the project is for, and what it will not do
-  config.yml            what a tool reads and the record cannot supply
   open-questions.md     questions that block named entries
   lanes/
     backlog.yml
@@ -29,11 +29,15 @@ merely unused.
 `epics/` is created only when a goal outgrows one story. `stories/<id>-<slug>/` is created only when
 a story produces a trace, a fixture, or a diagram source.
 
+`plan init` creates everything above except those two, and the config it writes at the project root.
+It creates no `epics/` and no first story: both are earned, and an invented one would have to be
+deleted before it could be believed.
+
 ## Where the zone may sit
 
 Anywhere inside the documentation directory, at any depth, under any name. `docs/plan` is the most
 common answer; `_docs/plan` and `docs/work/plan` are equally valid. What makes any of them work is
-that `config.yml` declares the two path keys; see [Config](./config.md).
+that `.plan-xp.yml` at the project root declares `plan_dir`; see [Config](./config.md).
 
 ## What the project supplies
 

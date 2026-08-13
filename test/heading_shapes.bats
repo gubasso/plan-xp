@@ -49,6 +49,23 @@ shape_headings() {
   headings_block "$1" | sed -n 's/^"\(## .*\)",\?$/\1/p'
 }
 
+# The method document teaches each sequence as a fenced block of bare `## `
+# lines. The story block is the first, the epic block the second — they are the
+# only two fenced blocks in the file whose every line starts with `## `.
+taught_headings() { # taught_headings <file> <story|epic>
+  local want=1
+  [ "$2" = story ] || want=2
+  awk -v want="$want" '
+    /^```/ {
+      if (!inside) { inside = 1; pure = 1; buf = ""; next }
+      inside = 0
+      if (pure && buf != "") { if (++n == want) { printf "%s", buf; exit } }
+      next
+    }
+    inside { if ($0 !~ /^## /) pure = 0; buf = buf $0 "\n" }
+  ' "$1"
+}
+
 headings_block() {
   strip_jsonc_comments "$1" |
     awk '/"headings"/ { grab = 1 } grab { print } grab && /\]/ { exit }' |
@@ -129,5 +146,19 @@ headings_block() {
     assert_equal \
       "$(headings_block "$PROJECT_DIR/.markdownlint/$kind.markdownlint-cli2.jsonc")" \
       "$(headings_block "$PROJECT_DIR/share/init/markdownlint/$kind.markdownlint-cli2.jsonc")"
+  done
+}
+
+@test "shapes: the taught shape matches the gated shape" {
+  # The method document ships into an adopting project and is the only statement
+  # of the sequence a reader there has. If it drifts from the array that gates
+  # them, every story they write from it fails on first commit and the document
+  # is why. The fenced blocks are compared against the shape configs directly.
+  local taught
+  for kind in story epic; do
+    taught="$(taught_headings "$PROJECT_DIR/share/init/AGENTS.md" "$kind")"
+    [ -n "$taught" ] || fail "no $kind heading block in the shipped method document"
+    assert_equal "$taught" \
+      "$(shape_headings "$PROJECT_DIR/.markdownlint/$kind.markdownlint-cli2.jsonc")"
   done
 }

@@ -8,32 +8,33 @@ Why the contract is shaped this way is [Host integration](../explanation/host-in
 
 ## 1. Confirm the project root is right
 
-Every reference is relative to your project root, and that root is computed by stripping
-`<docs_root>/<plan_zone>` from the directory you hand the linter. So the first thing to check is that
-those two values still describe reality.
+Every reference is relative to your project root, and that root is the directory holding
+`.plan-xp.yml`, found by walking up from the directory you hand the linter. So the first thing to
+check is that the file is where your project root is, and that `plan_dir` still describes reality.
 
 ```console
-$ cat docs/plan/config.yml | head -2
-docs_root: docs
-plan_zone: plan
+$ cat .plan-xp.yml
+plan_dir: docs/plan
+iteration:
+  start: "2026-08-17"
+  length_days: 14
 $ check-plan docs/plan
 ```
 
-If the values are stale you get a named failure rather than a wrong root:
+If the declaration is stale you get a named failure rather than a wrong root:
 
 ```console
 $ check-plan docs/plan
-docs/plan/config.yml: docs_root 'documentation' and plan_zone 'work' do not end the plan directory given (docs/plan)
+/srv/my-project/.plan-xp.yml: plan_dir 'documentation/work' does not name the plan directory given (docs/plan)
 ```
 
-If there is no config file at all you get a warning and a guess:
+If there is no config file anywhere above the zone, there is no root to resolve against and nothing
+is guessed:
 
 ```console
 $ check-plan docs/plan
-docs/plan: warning: no config.yml declaring docs_root and plan_zone; the project root was guessed two levels up
+.plan-xp.yml: required file is absent at or above docs/plan — the plan directory and the iteration anchor are decisions, not facts
 ```
-
-The guess is right only for a zone exactly two directories deep. Write the config.
 
 ## 2. Choose the documents, from what you already have
 
@@ -45,9 +46,8 @@ Two projects, both correct:
 A project running a documentation method with Diátaxis zones:
 
 ```yaml
-# docs/plan/config.yml
-docs_root: docs
-plan_zone: plan
+# .plan-xp.yml
+plan_dir: docs/plan
 ```
 
 ```markdown
@@ -65,9 +65,8 @@ plan_zone: plan
 A project with a flat directory of notes and a `work/` subdirectory for its plan:
 
 ```yaml
-# documentation/work/config.yml
-docs_root: documentation
-plan_zone: work
+# .plan-xp.yml
+plan_dir: documentation/work
 ```
 
 ```markdown
@@ -81,9 +80,9 @@ plan_zone: work
 - `documentation/limits.md` — the threshold and the window
 ```
 
-Neither is preferred by the tool. The second names a file at the repository root, outside the docs
-root entirely, and that is fine: `docs_root` locates the zone, it is not a fence around what may be
-referenced.
+Neither is preferred by the tool. The second names a file at the repository root, outside the
+documentation directory entirely, and that is fine: `plan_dir` locates the zone, it is not a fence
+around what may be referenced.
 
 ## 3. Write Governed by
 

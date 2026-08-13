@@ -12,6 +12,24 @@ check-plan --rank-fix <plan-dir>     # the one mode that writes
 check-plan --help                    # usage
 ```
 
+`plan init` is the other program that writes, and it writes only paths it creates.
+
+| Condition                                                           | Exit |
+| ------------------------------------------------------------------- | ---- |
+| the zone is complete after the run                                  | `0`  |
+| a second run over a complete zone, having written nothing           | `0`  |
+| an existing `.plan-xp.yml` declares a different `plan_dir`          | `1`  |
+| a destination is occupied by a file where a directory belongs       | `1`  |
+| a discovered markdownlint config sets MD043, under `--markdownlint` | `1`  |
+| the emitted zone does not pass the self-check                       | `1`  |
+| the scaffold payload is missing from the data directory             | `1`  |
+| no `--plan-dir` and stdin is not a terminal                         | `2`  |
+| a `--plan-dir` that is absolute or carries `.` or `..`              | `2`  |
+| an unknown flag                                                     | `2`  |
+
+Its self-check runs the `check-plan` shipped beside it. When that program is absent the check is
+reported as skipped, naming the degradation, rather than passing silently.
+
 The plan directory argument is required. There is no default, for the reason in
 [Config](./config.md).
 
@@ -36,9 +54,9 @@ a missing story file, a story in `doing` whose dependency is open. It exits non-
 A ranking failure names an order that contradicts the dependency graph. It also exits non-zero,
 because a record whose top contradicts its own edges misleads whoever reads it first.
 
-A warning names something the writer can repair on request. Today there are two: a close date out of
-sequence in `closed.yml`, and a missing `config.yml`. A warning reaches the reader and never reaches
-an exit code, because gating on a fact the tool can fix buys friction and no falsifiability.
+A warning names something the writer can repair on request. Today there is one: a close date out of
+sequence in `closed.yml`. A warning reaches the reader and never reaches an exit code, because gating
+on a fact the tool can fix buys friction and no falsifiability.
 
 ## What the default mode checks
 
@@ -56,6 +74,8 @@ other's rules.
 - Every `Blocks:` line names at least one existing id, none already in a work lane, and at least one
   still open.
 - Every question section has a `Blocks:` line.
+- A `.plan-xp.yml` exists at or above the zone, declares all three keys, and its `plan_dir` names the
+  directory given.
 - Every `Amends` path is relative and resolves against the project root, in stories and epics alike.
 - A `story` or a `spike` has a fenced block under `Example`.
 - R1 and R2 hold: in `todo.yml` no ineligible entry sits above an eligible one, and in `backlog.yml`

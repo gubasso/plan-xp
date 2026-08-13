@@ -44,4 +44,4 @@ The path a project must declare is asked or passed, never defaulted.
 
 ## Status
 
-Proposed
+Accepted

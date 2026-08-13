@@ -13,13 +13,25 @@ one question and nothing else.
 ```console
 $ plan init --plan-dir docs/plan --iteration-start 2026-08-17
 wrote   .plan-xp.yml
-wrote   docs/plan/{README.md,charter.md,open-questions.md,AGENTS.md}
-wrote   docs/plan/lanes/{backlog,todo,doing,review,closed}.yml
+wrote   docs/plan/
+wrote   docs/plan/lanes/
+wrote   docs/plan/README.md
+wrote   docs/plan/AGENTS.md
+wrote   docs/plan/charter.md
+wrote   docs/plan/open-questions.md
+wrote   docs/plan/lanes/backlog.yml
+wrote   docs/plan/lanes/closed.yml
+wrote   docs/plan/lanes/doing.yml
+wrote   docs/plan/lanes/review.yml
+wrote   docs/plan/lanes/todo.yml
 wrote   docs/plan/stories/
+schemas: /home/you/.local/share/plan-xp/schema
+templates: /home/you/.local/share/plan-xp/init/templates
 self-check: ok
 
 $ plan init --plan-dir docs/plan
 exists  .plan-xp.yml
+exists  docs/plan/
 exists  docs/plan/README.md
 self-check: ok
 $ echo $?
@@ -162,4 +174,6 @@ named four steps.
 
 ## Revisions
 
-None.
+- 2026-08-13: the report is one line per path rather than brace-grouped by directory, and `--dry-run`
+  reports `would` where a writing run reports `wrote`. Grouping hides which of the two happened to
+  each destination, which is the only thing a create-only writer's report is for.

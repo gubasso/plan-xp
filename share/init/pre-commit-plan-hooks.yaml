@@ -1,11 +1,13 @@
 # Hook entries for a project adopting plan-xp.
 #
-# SUBSTITUTE <PLAN_ZONE> BEFORE USE. It is your project's <docs_root>/<plan_zone>
-# from config.yml — `docs/plan` for most projects, `_docs/plan` for a project
-# whose documentation root is `_docs`, and whatever you declared otherwise. There
-# is no default here on purpose: a default would be this file assuming a layout
-# plan-xp deliberately does not assume.
-#
+# >>> hand-copy instructions; `plan init --print-hooks` drops these and does the
+# >>> substitution for you.
+# >>> SUBSTITUTE <PLAN_ZONE> BEFORE USE. It is your project's plan_dir from
+# >>> .plan-xp.yml — `docs/plan` for most projects, `_docs/plan` for a project
+# >>> whose documentation directory is `_docs`, and whatever you declared
+# >>> otherwise. There is no default here on purpose: a default would be this
+# >>> file assuming a layout plan-xp deliberately does not assume.
+# >>>
 # Copy the schemas from the installed data directory, or point --schemafile at
 # them there:
 #   $PREFIX/share/plan-xp/schema/plan-lane.schema.json
@@ -29,7 +31,7 @@
     - id: check-jsonschema
       alias: plan-config
       name: plan config matches the schema
-      files: '^<PLAN_ZONE>/config\.yml$'
+      files: '^\.plan-xp\.yml$'
       args: ['--schemafile', '.markdownlint/../schema/plan-config.schema.json']
 
 - repo: https://github.com/DavidAnson/markdownlint-cli2

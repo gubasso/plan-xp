@@ -10,8 +10,6 @@ Each term points to the page that owns its rules.
   [Stories and estimation](../explanation/stories-and-estimation.md).
 - `cycle time` — elapsed time from the first entry into `doing` until close, derived from repository
   history. Rules: [The plan record](../explanation/plan-record.md).
-- `docs root` — the path from a project root to the directory the project keeps documents in,
-  declared by `docs_root`. Rules: [Config](./config.md).
 - `eligible` — every needed id is closed and no open question blocks the entry. Rules:
   [The plan record](../explanation/plan-record.md).
 - `epic` — the entry field naming one end state document under `epics/` by id, and that document.
@@ -25,14 +23,14 @@ Each term points to the page that owns its rules.
   Rules: [The plan record](../explanation/plan-record.md).
 - `needs` — the entry field naming ids that must close before work may proceed. Rules:
   [Lane entry](./lane-entry.md).
-- `plan config` — the schema-validated `config.yml` holding what a tool reads and the record cannot
-  supply. Rules: [Config](./config.md).
-- `plan zone` — the directory holding the record, declared by `plan_zone` relative to the docs root.
-  Rules: [Plan zone layout](./plan-zone-layout.md).
+- `plan config` — the schema-validated `.plan-xp.yml` at the project root, holding what a tool reads
+  and the record cannot supply. Rules: [Config](./config.md).
+- `plan zone` — the directory holding the record, declared by `plan_dir` relative to the project
+  root. Rules: [Plan zone layout](./plan-zone-layout.md).
 - `points` — `1 | 2 | 3` units of irreducible human judgment. Rules:
   [Lane entry](./lane-entry.md).
-- `project root` — the directory an outbound reference resolves against, computed by stripping the
-  declared zone suffix. Rules: [Host integration](../explanation/host-integration.md).
+- `project root` — the directory an outbound reference resolves against, being the directory that
+  holds `.plan-xp.yml`. Rules: [Host integration](../explanation/host-integration.md).
 - `review dwell` — time between entry into and exit from `review`, derived from history. Rules:
   [The plan record](../explanation/plan-record.md).
 - `rework rounds` — entries into `doing` beyond the first, derived from history. Rules:

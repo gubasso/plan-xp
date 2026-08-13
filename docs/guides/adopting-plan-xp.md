@@ -28,53 +28,65 @@ is `~/.local/share/plan-xp/`.
 
 ## 2. Decide where the zone sits
 
-Two values, and there are no defaults because plan-xp does not assume a layout:
+One value, and there is no default because plan-xp does not assume a layout: `plan_dir`, from your
+project root to the zone. Often `docs/plan`, sometimes `_docs/plan`, sometimes something else.
 
-- `docs_root` — from your project root to your documentation directory. Often `docs`, sometimes
-  `_docs`, sometimes something else.
-- `plan_zone` — from there to the zone. Usually `plan`.
-
-Write them down now; step 3 uses them and step 6 gates on them.
-
-## 3. Copy the scaffold
+## 3. Scaffold it
 
 ```bash
-PLAN_XP_DATA="$(dirname "$(dirname "$(command -v check-plan)")")/share/plan-xp"
-ZONE="docs/plan"     # your <docs_root>/<plan_zone>
-
-mkdir -p "$ZONE"/{lanes,stories}
-cp "$PLAN_XP_DATA"/init/{charter.md,config.yml,open-questions.md,README.md} "$ZONE/"
-cp "$PLAN_XP_DATA"/init/lanes/*.yml "$ZONE/lanes/"
+cd my-great-project
+plan init --plan-dir docs/plan
 ```
 
-All five lane files exist even though four are empty. A missing lane file is a failure, not an empty
-lane.
+Run without `--plan-dir` it asks, naming `docs/plan` as an example and offering no pre-filled answer.
+Run without `--plan-dir` and without a terminal it exits 2, because the value has to come from
+somewhere and there is nowhere left to get it.
 
-Do not create `epics/` yet. Create it when a goal outgrows one story.
-
-## 4. Fill in the config and the charter
-
-Edit `$ZONE/config.yml`. Replace both path values with the ones from step 2, and set a real
-iteration anchor.
-
-```yaml
-docs_root: docs
-plan_zone: plan
-iteration:
-  start: "2026-08-17"
-  length_days: 14
+```console
+$ plan init --plan-dir docs/plan --iteration-start 2026-08-17
+wrote   .plan-xp.yml
+wrote   docs/plan/
+wrote   docs/plan/lanes/
+wrote   docs/plan/README.md
+wrote   docs/plan/charter.md
+wrote   docs/plan/open-questions.md
+wrote   docs/plan/AGENTS.md
+wrote   docs/plan/lanes/backlog.yml
+wrote   docs/plan/lanes/closed.yml
+wrote   docs/plan/lanes/doing.yml
+wrote   docs/plan/lanes/review.yml
+wrote   docs/plan/lanes/todo.yml
+wrote   docs/plan/stories/
+schemas: /home/you/.local/share/plan-xp/schema
+templates: /home/you/.local/share/plan-xp/init/templates
+self-check: ok
 ```
 
-Edit `$ZONE/charter.md`: what the project is for, the pillars every story is judged against, the
-no-gos. The placeholders are angle-bracketed, so anything you leave unedited is obvious.
+All five lane files exist even though every one of them is empty. A missing lane file is a failure,
+not an empty lane.
 
-Fix the `yaml-language-server` modelines to point at wherever you keep the schemas. They are editor
-convenience; the hook in step 6 is what is authoritative.
+`epics/` is not created, and neither is a first story. Both are earned.
+
+The command is create-only. A path that exists is reported and left alone, every destination is
+checked before the first byte, and a second run over a complete zone writes nothing and exits 0. It
+never writes to a file it did not create, so the two files that belong to your project — your agent
+file and your `.pre-commit-config.yaml` — are read at most, and what belongs in them is printed.
+
+There is no `--force`. Overwriting a charter someone wrote is not recoverable through this tool; the
+escape is deleting the file and running again, done deliberately. Use `--dry-run` first if you want
+to see the list before anything lands.
+
+## 4. Fill in the charter
+
+`init` wrote a real `.plan-xp.yml` and a placeholder charter. Edit `docs/plan/charter.md`: what the
+project is for, the pillars every story is judged against, the no-gos. The placeholders are
+angle-bracketed, so anything you leave unedited is obvious.
 
 ## 5. Write the first story
 
 ```bash
-cp "$PLAN_XP_DATA"/init/templates/story.md "$ZONE/stories/001-your-slug.md"
+cp "$(dirname "$(dirname "$(command -v plan)")")/share/plan-xp/init/templates/story.md" \
+    docs/plan/stories/001-your-slug.md
 ```
 
 Keep every heading — the shape is fixed and step 7 gates it. A `story` or a `spike` needs a fenced
@@ -89,6 +101,7 @@ stories:
     slug: your-slug
     type: story
     points: 2
+    summary: "One capped paragraph saying what this entry is, so the lane file answers without a file read."
     needs: []
 ```
 
@@ -97,22 +110,26 @@ The id and the slug must match the filename in both directions.
 `Governed by` and `Amends` reference documents your project already owns. Which documents, and in
 what shape, is [Wiring your project's documents](./wiring-your-project-docs.md).
 
+The method the zone teaches is `docs/plan/AGENTS.md`, which `init` wrote. It is self-sufficient: an
+agent working in your project needs nothing else to write a story, move a lane entry, or run the gate.
+
 ## 6. Gate it
 
 ```bash
-check-plan "$ZONE"
+check-plan docs/plan
 ```
 
-Fix whatever it names, then wire it so it runs without being remembered. Start from the shipped
-fragment, which carries a placeholder rather than a false default:
+`init` already ran this once as its self-check. Run it again after every planning change, then wire
+it so it runs without being remembered:
 
 ```bash
-cp "$PLAN_XP_DATA"/init/pre-commit-plan-hooks.yaml /tmp/plan-hooks.yaml
-sed -i "s#<PLAN_ZONE>#$ZONE#g" /tmp/plan-hooks.yaml
+plan init --plan-dir docs/plan --print-hooks > /tmp/plan-hooks.yaml
 ```
 
-Then merge its entries into your `.pre-commit-config.yaml`, pin the two `rev` values, and point
-`--schemafile` at your copy of the schemas.
+`--print-hooks` writes to stdout with your zone already substituted and writes nothing to your tree,
+so it is safe to re-run against a zone that already exists. Merge its entries into your
+`.pre-commit-config.yaml`, pin the two `rev` values, and point `--schemafile` at your copy of the
+schemas.
 
 Never wire `--rank-fix` into a hook. Validation has to stay falsifiable; a close ceremony runs the
 repair explicitly and then validates read-only.

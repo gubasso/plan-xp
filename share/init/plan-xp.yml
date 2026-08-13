@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=share/schema/plan-config.schema.json
+#
+# This file belongs at your project root, named .plan-xp.yml. The directory
+# holding it is the project root, so nothing is derived and nothing is guessed.
+#
+# Every key is required and none has a default. plan_dir is this root's path to
+# your plan zone. docs/plan is only the most common answer, not an assumption
+# this tool makes.
+plan_dir: docs/plan
+iteration:
+  start: "1970-01-01"
+  length_days: 14

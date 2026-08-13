@@ -29,7 +29,7 @@ not implemented in this build:
   command you can run. Until one lands, the capability it names is unavailable.
 
     validate  next  fix  board  graph  velocity  flow  epics  dashboard
-    doctor    init
+    doctor
 
   Record validation is available today through the check-plan program shipped
   beside this one:

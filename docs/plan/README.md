@@ -14,7 +14,7 @@ section names.
 ## What bounds it
 
 `charter.md` states the outcome, the pillars every story is judged against, and the no-gos.
-`config.yml` carries the two path keys and the iteration cadence a tool reads. An entry may name an
+`.plan-xp.yml` at the project root carries the plan directory and the iteration cadence a tool reads. An entry may name an
 epic under `epics/`, which holds an end state no single story delivers.
 
 ## What can stop it

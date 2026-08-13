@@ -76,7 +76,7 @@ the zone is, and the ownership split is preserved: the linter owns presence, the
 - `docs/decisions/ADR-0018-the-project-config-declares-the-plan-directory.md` — status becomes
   `Accepted`.
 - `share/schema/plan-config.schema.json` — one path property replaces two.
-- `share/init/config.yml` — the payload's config becomes a root file under the new name.
+- `share/init/plan-xp.yml` — the payload's config becomes a root file under the new name.
 - `docs/reference/config.md` — the key table, and the diagnostics table where absence becomes a
   failure and the fallback is gone.
 - `docs/explanation/host-integration.md` — how the project root is established, and the paragraph

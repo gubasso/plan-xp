@@ -21,14 +21,24 @@ setup() {
   # Compare the shipped block against the loader's own answer rather than
   # against fixed line numbers: the point is that help cannot disagree with the
   # filesystem, and a positional assertion would break on any wording change.
-  local listed
+  local listed expected
   listed="$("$PLAN" help |
     awk '/^commands in this build:/ { grab = 1; next } grab && /^$/ { exit } grab { print $1 }')"
-  assert_equal "$listed" "$(printf 'help\nversion')"
+  # The loader derives the list from the filesystem, so the expectation is the
+  # filesystem too. A hand-written list here would have to be edited by every
+  # story that adds a verb, and would pass until someone remembered.
+  expected="$(cd "$PROJECT_DIR/libexec/commands" && ls cmd_*.sh |
+    sed 's/^cmd_//; s/\.sh$//' | sort)"
+  assert_equal "$listed" "$expected"
 }
 
 # The failure this guards against is a help text that advertises a verb the
 # binary does not carry, which reads to a user as a broken install.
+#
+# What is asserted is dispatch, not success. A verb succeeding with no arguments
+# was only ever true of `help` and `version`; `init` with no plan directory and no
+# terminal is a usage error, and that is correct behaviour rather than a missing
+# verb. So the assertion is that the loader resolved the name.
 @test "cli: every verb listed as shipped is actually dispatchable" {
   run bash -c "\"$PLAN\" help |
     awk '/^commands in this build:/ { grab = 1; next }
@@ -39,8 +49,9 @@ setup() {
 
   local verb
   while IFS= read -r verb; do
-    run "$PLAN" "$verb"
-    assert_success
+    run bash -c "'$PLAN' '$verb' < /dev/null"
+    refute_output --partial "unknown command '$verb'"
+    refute_output --partial 'defines no plan::cmd::'
   done <<< "$output"
 }
 
@@ -55,7 +66,7 @@ setup() {
   shipped_block="$("$PLAN" help |
     awk '/^commands in this build:/ { grab = 1; next } grab && /^$/ { exit } grab { print $1 }')"
   local verb
-  for verb in validate next fix board graph velocity flow epics dashboard doctor init; do
+  for verb in validate next fix board graph velocity flow epics dashboard doctor; do
     refute [ "$(printf '%s\n' "$shipped_block" | grep -Fx "$verb")" = "$verb" ]
   done
 }

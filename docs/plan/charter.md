@@ -25,4 +25,4 @@ that proves its record obeys the method.
 
 Two weeks. Each iteration closes stories whose points were accepted by review, and velocity is read
 as the number of judgments one reviewer absorbed. The cadence is stated here for a reader and in
-`config.yml` for a tool; changing it restarts the velocity series.
+`.plan-xp.yml` for a tool; changing it restarts the velocity series.

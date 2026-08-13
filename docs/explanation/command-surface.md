@@ -47,7 +47,14 @@ work because it happens to work in place.
 
 ## What this build ships, and what it does not
 
-Two verbs: `help` and `version`.
+Three verbs: `help`, `version`, and `init`.
+
+`init` is the one verb that writes into a project plan-xp did not previously touch, and it carries
+the narrowest write rule in the program: a path is written when it does not exist, and is otherwise
+reported and left alone. It supplies no path it was not given — the root is `--root` or the working
+directory, never discovered — and the zone it emits is validated by the `check-plan` shipped beside
+it rather than trusted. The full rule is
+[ADR-0020](../decisions/ADR-0020-the-scaffold-writes-only-what-it-creates.md).
 
 `plan help` names the unimplemented verbs under their own heading rather than staying silent about
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a

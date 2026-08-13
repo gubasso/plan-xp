@@ -45,4 +45,4 @@ fails.
 
 ## Status
 
-Proposed
+Accepted

@@ -261,15 +261,18 @@ repos:
         files: '^(share/schema/plan-lane\.schema\.json|(share/example/docs/plan|share/init|docs/plan)/lanes/.*\.yml)$'
         pass_filenames: false
 
+      # The payload's copy is undotted where it ships and dotted where it lands,
+      # so a file selector naming only `.plan-xp.yml` would miss the one file
+      # here that an adopting project actually receives.
       - id: plan-config-files
         name: every config file matches the config schema
         entry: >-
           check-jsonschema --schemafile share/schema/plan-config.schema.json
-          share/example/docs/plan/config.yml
-          share/init/config.yml
-          docs/plan/config.yml
+          share/example/.plan-xp.yml
+          share/init/plan-xp.yml
+          .plan-xp.yml
         language: system
-        files: '^(share/schema/plan-config\.schema\.json|(share/example/docs/plan|share/init|docs/plan)/config\.yml)$'
+        files: '^(share/schema/plan-config\.schema\.json|share/example/\.plan-xp\.yml|share/init/plan-xp\.yml|\.plan-xp\.yml)$'
         pass_filenames: false
 
       # pass_filenames: false — every rule this program has is cross-file, so

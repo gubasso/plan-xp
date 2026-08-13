@@ -33,8 +33,8 @@ sanitise_git_env() {
 }
 
 # The fixture is a whole project, not a bare zone: the copy is the project root
-# and the path returned is the zone inside it. That is what lets the two config
-# keys resolve a real project root instead of a guess.
+# and the path returned is the zone inside it. That is what lets the config at
+# that root be found by the upward walk.
 copy_fixture() { # copy_fixture <name> -> <zone path>
   local name="$1"
   cp -R "$FIXTURE" "$BATS_TEST_TMPDIR/$name"
@@ -122,16 +122,57 @@ path_without() { # path_without <command> -> <path>
   printf '%s\n' "$out"
 }
 
+# The summary's bounds are the schema's, so a case about them asks the schema
+# runner rather than the linter. It is a devShell tool like every other gate here
+# and its absence is a broken environment, not a case to skip quietly.
+schema_check() { # schema_check <lane file>
+  check-jsonschema --schemafile "$PROJECT_DIR/share/schema/plan-lane.schema.json" "$1"
+}
+
+# Replace every entry's summary in a lane file with one value, so a bounds case
+# states the length it is testing and nothing else.
+write_summary() { # write_summary <lane file> <text>
+  local file="$1" text="$2"
+  awk -v text="$text" '
+    /^[ \t]+summary:/ { match($0, /^[ \t]+/)
+                        printf "%ssummary: \"%s\"\n", substr($0, 1, RLENGTH), text; next }
+    { print }
+  ' "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
+# Respell every summary in a lane file as a two-line block scalar of the given
+# style, so a case can hand the same value to the schema and to the linter.
+block_summary() { # block_summary <lane file> <style>
+  local file="$1" style="$2"
+  awk -v style="$style" '
+    /^[ \t]+summary:/ {
+      match($0, /^[ \t]+/); indent = substr($0, 1, RLENGTH)
+      printf "%ssummary: %s\n", indent, style
+      printf "%s  first line of a summary long enough to clear the sixty character floor\n", indent
+      printf "%s  and a second line after it\n", indent
+      next
+    }
+    { print }
+  ' "$file" > "$file.tmp"
+  mv "$file.tmp" "$file"
+}
+
+# A single-line string of exactly N characters, carrying no quote or backslash so
+# it lands in a double-quoted YAML scalar unescaped.
+head_chars() { # head_chars <n>
+  printf 'a%.0s' $(seq "$1")
+}
+
 first_id() { # first_id <lane file>
   grep -m1 '^[[:space:]]*-[[:space:]]*id:' "$1" | tr -dc '0-9'
 }
 
-# Rewrite a zone's config so a test can move the project root without touching
-# any other file. Used by the host-binding cases.
-write_config() { # write_config <zone> <docs_root> <plan_zone>
-  cat > "$1/config.yml" << EOF
-docs_root: $2
-plan_zone: $3
+# Rewrite a project's config so a test can move the zone without touching any
+# other file. Used by the host-binding cases.
+write_config() { # write_config <project root> <plan_dir>
+  cat > "$1/.plan-xp.yml" << EOF
+plan_dir: $2
 iteration:
   start: "2026-07-06"
   length_days: 14
