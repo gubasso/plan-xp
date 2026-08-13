@@ -8,7 +8,7 @@ than a feeling.
 ## Example
 
 ```console
-$ plan velocity docs/plan
+$ plan velocity
 2026-07-06..2026-07-19   ████▌      4 pts
 2026-07-20..2026-08-02   █████▊     5 pts
 2026-08-03..2026-08-16   ██▎        2 pts (partial)

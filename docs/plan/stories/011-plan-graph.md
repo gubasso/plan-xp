@@ -10,14 +10,14 @@ The ladder puts one row per node and one column per edge in flight, so the names
 nodes.
 
 ```console
-$ plan graph docs/plan
+$ plan graph
 │ │ ●           006  the-lane-entry-carries-a-summary
 ┌─┼─┤
 ● │ │           003  share-the-record-parser
 │ │ ├─┐
-│ │ │ ●         005  the-config-file-is-required
+│ │ │ ●         005  the-project-config-file
 
-$ plan graph --unblocks 003 docs/plan
+$ plan graph --unblocks 003
 closing 003 makes eligible: 004
 ```
 

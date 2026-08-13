@@ -3,12 +3,19 @@ lane: backlog
 stories:
 
   - id: "005"
-    slug: the-config-file-is-required
+    slug: the-project-config-file
     type: story
     points: 3
     needs: ["004"]
     epic: "001"
     tags: [governance]
+
+  - id: "017"
+    slug: the-plan-directory-is-discovered
+    type: story
+    points: 2
+    needs: ["004", "005"]
+    epic: "001"
 
   - id: "006"
     slug: the-lane-entry-carries-a-summary

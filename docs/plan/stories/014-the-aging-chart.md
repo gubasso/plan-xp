@@ -8,7 +8,7 @@ rather than remembered.
 ## Example
 
 ```console
-$ plan aging docs/plan
+$ plan aging
 004  plan-next-and-validate   ████████████▍         12d
 006  the-lane-entry…          ████████████████████▏ 31d  ⚠
                               └──────────────┴ threshold 21d

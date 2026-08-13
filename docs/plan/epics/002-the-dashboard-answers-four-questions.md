@@ -10,7 +10,7 @@ One screen answers what is true now, what was delivered, how much is left, and h
 Today each panel is a separate command, and there is nowhere the four sit together.
 
 ```console
-$ plan dashboard docs/plan
+$ plan dashboard
 now                                    delivery
 todo (2)  doing (0)  review (0)        2026-07-06  ████▌   4 pts
   ▸ 003 …    —          —              2026-07-20  █████▊  5 pts

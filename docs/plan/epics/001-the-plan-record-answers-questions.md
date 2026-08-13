@@ -11,13 +11,13 @@ Today `check-plan` is the only reader, so it can say the record is coherent and 
 end state the same record answers the questions it already contains the data for.
 
 ```console
-$ plan next docs/plan
+$ plan next
 003  Share the Record Parser  1pt  docs/plan/stories/003-share-the-record-parser.md
 
-$ plan graph --unblocks 003 docs/plan
+$ plan graph --unblocks 003
 closing 003 makes eligible: 004
 
-$ plan velocity docs/plan
+$ plan velocity
 2026-07-06..2026-07-19   4 pts
 2026-07-20..2026-08-02   5 pts
 2026-08-03..2026-08-16   2 pts (partial)
@@ -25,8 +25,9 @@ $ plan velocity docs/plan
 
 ## Core
 
-One entry point over one parser. Every view is a read, exactly one verb writes — `fix`, and only rank
-order inside a lane file — nothing stores derived state, and `validate` is the only verb that gates.
+One entry point over one parser, resolving one plan directory. Every view is a read, exactly one verb
+writes — `fix`, and only rank order inside a lane file — nothing stores derived state, and `validate`
+is the only verb that gates.
 
 ## Out of scope
 
@@ -37,6 +38,8 @@ order inside a lane file — nothing stores derived state, and `validate` is the
   creates a file inside a plan zone.
 - A second rendering target. The terminal is the only one, and no writer emits a data format, because
   the record already is one.
+- A second way to name the zone. The config declares it, the argument overrides it, and a flag or an
+  environment variable would be a third.
 - A composite view that computes. The dashboard calls the verbs that own its panels, so a number has
   exactly one implementation.
 - Changing the record format. These verbs read what the record already specifies.
@@ -53,6 +56,10 @@ order inside a lane file — nothing stores derived state, and `validate` is the
   and `reshaped` counts through its successor.
 - `docs/decisions/ADR-0008-the-plan-program-exposes-one-command.md` — every capability is a verb, and
   the reduction of `bin/` happens when the last one lands.
+- `docs/decisions/ADR-0018-the-project-config-declares-the-plan-directory.md` — the root file every
+  verb resolves against, and the one key that names the zone.
+- `docs/decisions/ADR-0019-the-plan-directory-is-discovered.md` — the upward walk, the argument as an
+  override, and which failure is a usage error.
 - `docs/decisions/ADR-0004-the-linter-may-write-the-record.md` — the writer already exists and is
   bounded; this end state renames the way it is reached and changes none of its properties.
 - `docs/decisions/ADR-0012-a-program-may-declare-optional-runtime-dependencies.md` — a panel may
@@ -66,9 +73,9 @@ order inside a lane file — nothing stores derived state, and `validate` is the
 ## Done when
 
 Each of `validate`, `next`, `board`, `epics`, `graph`, `velocity`, `flow`, `doctor`, and `fix` runs
-from one entry point against the worked example and against this project's own record, every view
-exits zero on an empty lane, `fix` is the only verb that writes, and every panel is legible with the
-optional tools absent and the escapes stripped.
+from one entry point with no argument against this project's own record, and by naming a directory
+against the worked example, every view exits zero on an empty lane, `fix` is the only verb that
+writes, and every panel is legible with the optional tools absent and the escapes stripped.
 
 ## Revisions
 

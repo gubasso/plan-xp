@@ -8,7 +8,7 @@ than hidden.
 ## Example
 
 ```console
-$ plan board docs/plan
+$ plan board
 todo (2)                      doing (0)          review (0)
   ▸ 003 share-the-record…       —                  —
     004 plan-next-and-va… ⛒Q

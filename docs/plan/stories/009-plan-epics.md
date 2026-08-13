@@ -8,7 +8,7 @@ dashboard being the only place that number lives.
 ## Example
 
 ```console
-$ plan epics docs/plan
+$ plan epics
 001  the-plan-record-answers-questions   ███████████▎············   12/30   6 open
 002  the-dashboard-answers-four-questions ····················      0/4    2 open
 ```

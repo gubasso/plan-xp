@@ -44,6 +44,8 @@ never gates. Whatever 003 decides about the parser, both verbs read the record t
 ## Out of scope
 
 - Every other verb, including the writer.
+- Resolving the plan directory from anywhere but the argument. That is 017, and it needs the config
+  005 relocates; until then every verb is given its directory.
 - Any output flag or format switch. One format, parseable.
 - Writing anywhere. No verb creates a file in this story.
 - Removing `check-plan` from `bin/`. That is 016, and doing it here would strand the repair.

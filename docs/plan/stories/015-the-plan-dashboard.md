@@ -7,7 +7,7 @@ Four panels compose onto one screen, so the state of the work is one command rat
 ## Example
 
 ```console
-$ plan dashboard docs/plan
+$ plan dashboard
 now                                    delivery
 todo (2)  doing (0)  review (0)        2026-07-06  ████▌   4 pts
   ▸ 003 …    —          —              2026-07-20  █████▊  5 pts

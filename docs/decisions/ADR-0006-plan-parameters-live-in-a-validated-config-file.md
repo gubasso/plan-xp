@@ -35,3 +35,5 @@ audiences need different forms and neither form serves the other.
 ## Status
 
 Accepted
+
+Amended by ADR-0018

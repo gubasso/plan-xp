@@ -7,7 +7,7 @@ The rank repair the linter already performs becomes a verb, and `bin/` finally s
 ## Example
 
 ```console
-$ plan fix docs/plan
+$ plan fix
 todo.yml: reordered 2 entries
 closed.yml: unchanged
 

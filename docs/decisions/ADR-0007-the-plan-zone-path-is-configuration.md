@@ -41,4 +41,4 @@ it works until it silently does not.
 
 ## Status
 
-Accepted
+Superseded by ADR-0018

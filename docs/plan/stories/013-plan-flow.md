@@ -8,12 +8,12 @@ readable from repository history.
 ## Example
 
 ```console
-$ plan flow docs/plan
+$ plan flow
 id   age    dwell   rework
 004  12d    —       0
 006  31d    4d      2
 
-$ plan flow docs/plan          # shallow clone
+$ plan flow    # shallow clone
 age:    unknown — history truncated at 2026-08-01
 dwell:  unknown — history truncated at 2026-08-01
 rework: unknown — history truncated at 2026-08-01
