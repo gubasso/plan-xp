@@ -92,6 +92,9 @@ dependency budget `docs/explanation/validation.md` sets and keeps the journal le
 
 ## Amends
 
+- `docs/reference/transition-journal.md` — new: the format, field by field.
+- `docs/explanation/transition-journal.md` — new: why it is shaped this way, carrying the outside
+  evidence rather than pointing at it.
 - `docs/reference/plan-zone-layout.md` — `journal/` joins the zone, and is created only when an entry
   first moves.
 - `docs/reference/diagnostics.md` — the new checks and the class each belongs to.

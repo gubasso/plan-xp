@@ -90,6 +90,12 @@ contradicts a standing no-go is a decision nobody can act on.
 
 ## Amends
 
+- `docs/decisions/ADR-0022-a-lane-transition-is-a-recorded-event.md` — new: the instant is stated by
+  the tool that performs the move, and git witnesses it rather than sourcing it.
+- `docs/decisions/ADR-0023-the-transition-journal-lives-in-the-plan-zone.md` — new: the events travel
+  with the record they describe, so a clone carries the project's history of itself.
+- `docs/decisions/ADR-0024-a-transition-journal-is-one-stream-per-entry.md` — new: one file per
+  entry, and the merge arithmetic that decides it against one shared log.
 - `docs/plan/charter.md` — the second-store no-go stops naming repository history.
 - `docs/plan/stories/013-plan-flow.md` — the three measures read the journal, and the shallow-clone
   degradation is replaced by the reason it no longer arises.

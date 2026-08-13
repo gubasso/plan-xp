@@ -155,6 +155,11 @@ source contributes without opening it.
 path is relative to the project root, must resolve, and is gated. Only the leading inline-code token
 of a list item is treated as a path, so an assertion may mention a flag in inline code freely.
 
+A document this work will create is written the same way with `new:` opening its assertion, as in
+`` - `docs/reference/rate-limiting.md` — new: the threshold and the window ``. That path is not
+required to exist, because an entry is written long before its work runs. Nothing checks that the
+document was ever written, which makes the marker a claim you are making to a reviewer.
+
 The part that is easy to skip: in the same change as the behaviour, the story's `Acceptance`
 assertions are rewritten in the present tense into the amended document. The story keeps its original
 acceptance as the agreement that was made; the amended document says what is true now. That transfer
@@ -190,7 +195,7 @@ validate again.
   them apart.
 - A path that resolves is not thereby the right document. The gate proves a file exists, not that it
   governs the work or that the behaviour belongs in it.
-- `Governed by` paths are not checked at all.
+- `Governed by` paths are not checked at all, and neither is an `Amends` path marked `new:`.
 - Whether the acceptance assertion ever reached the amended document is invisible to every tool. It
   is the one thing this method depends on most and gates least.
 - Whether a summary still describes the story it restates.

@@ -91,5 +91,8 @@ Only the leading inline-code token of a list item is treated as a path. An ident
 assertion that follows is prose and is not resolved, which is what lets an assertion mention a flag
 or a function by name.
 
+An assertion opening with `new:` declares a document the work creates. Its path is held to the same
+shape rules and is not required to exist.
+
 What the linter checks about those paths, and what it deliberately does not, is
 [Host integration](../explanation/host-integration.md).

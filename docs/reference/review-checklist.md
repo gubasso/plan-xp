@@ -21,6 +21,8 @@ Owners: [Stories and estimation](../explanation/stories-and-estimation.md) and
       note. A decision record and this story's own `Revisions` are the only homes for it. No gate.
 - [ ] Source references state their claims and link to anchors rather than to line coordinates.
 - [ ] `Governed by` names individual sources; `Amends` names the documents the session must change.
+- [ ] Every `Amends` path marked `new:` is genuinely a document the work creates. No gate: the linter
+      never opens a path a marker exempted.
 - [ ] Acceptance assertions name tests, tasks are a checklist, and every known trap has an escape.
 
 ## Changing the record
@@ -50,7 +52,8 @@ Owner: [The plan record](../explanation/plan-record.md).
 - [ ] The epic states an end state no single member delivers, shown as a concrete example.
 - [ ] Its id comes from the shared sequence, and the file is named `<id>-<slug>.md`.
 - [ ] It lists no member stories, carries no status, and names no parent epic.
-- [ ] Every fixed heading is present, and `Amends` names paths that resolve, or `None`.
+- [ ] Every fixed heading is present, and `Amends` names paths that resolve or are marked `new:`, or
+      `None`.
 - [ ] `Done when` states the condition that makes the end state true, not that every member closed.
 - [ ] The epic earns a document: a one-member epic is a story, and a label is a tag.
 - [ ] An epic nobody is pursuing is retired. No gate; `epics/` accumulates intent silently.

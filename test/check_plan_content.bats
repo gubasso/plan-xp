@@ -96,6 +96,40 @@ setup() {
   assert_output --partial 'Amends path does not exist'
 }
 
+# An entry is gated in the backlog long before its work runs, so the document it
+# promises cannot be on disk yet. The marker is the author's statement that the
+# path is an outcome rather than an input.
+@test "amendsnew: a path promised as new is not required to exist" {
+  zone="$(copy_fixture amendsnew)"
+  replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
+    '- `notes/never-written.md` — new: the claim'
+  assert_file_not_exist "$(project_of "$zone")/notes/never-written.md"
+  run "$CHECK" "$zone"
+  assert_success
+}
+
+# The exemption defers the existence check and suspends nothing else. A shape a
+# machine can reject from the string alone is rejected with the marker present.
+@test "amendsnewabs: the marker does not exempt a path from the shape rules" {
+  zone="$(copy_fixture amendsnewabs)"
+  replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
+    "- \`$CHECK\` — new: the claim"
+  run "$CHECK" "$zone"
+  assert_failure
+  assert_output --partial 'must be project-relative, not absolute'
+}
+
+# The marker opens the assertion and nowhere else, so a document whose assertion
+# happens to discuss something new is still a path that has to resolve.
+@test "amendsnewlate: new later in an assertion is prose, not the marker" {
+  zone="$(copy_fixture amendsnewlate)"
+  replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
+    '- `notes/never-written.md` — the new: claim'
+  run "$CHECK" "$zone"
+  assert_failure
+  assert_output --partial 'Amends path does not exist'
+}
+
 @test "duplicate: one id owns one story file" {
   zone="$(copy_fixture duplicate)"
   cp "$zone/stories/002-secure-session-storage.md" "$zone/stories/002-typo.md"

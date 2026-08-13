@@ -137,11 +137,16 @@ plan::record::scan "$LANE_DIR" fail
 
 # Amends declares an outbound obligation, so every path it names must resolve.
 # A story and an epic make the same promise and are held to the same check.
+#
+# An assertion opening with `new:` is the exception, and it is not a loophole for
+# a path nobody checked: an entry sits in the backlog for weeks before its work
+# runs, so a document the work will create cannot resolve when the story is
+# written. Its shape is still gated; only its existence is left to review.
 check_amends() { # check_amends <document>
-  local doc="$1" ln path
+  local doc="$1" ln kind path
   # Only the leading inline-code token of an Amends list item is a spec path; an
   # identifier inside the assertion that follows is prose, and `None` is not a list.
-  while IFS=: read -r ln path; do
+  while IFS=: read -r ln kind path; do
     [ -n "$path" ] || continue
     case "$path" in
       /*)
@@ -159,6 +164,7 @@ check_amends() { # check_amends <document>
         continue
         ;;
     esac
+    [ "$kind" != new ] || continue
     [ -e "$PROJECT_ROOT/$path" ] \
       || fail "$doc:$ln" "Amends path does not exist: $path"
   done < <(awk '
@@ -166,7 +172,13 @@ check_amends() { # check_amends <document>
     in_amends && /^## / { exit }
     in_amends && /^[ \t]*-[ \t]+`[^`]+`/ {
       match($0, /`[^`]+`/)
-      print NR ":" substr($0, RSTART + 1, RLENGTH - 2)
+      path = substr($0, RSTART + 1, RLENGTH - 2)
+      rest = substr($0, RSTART + RLENGTH)
+      # The marker opens the assertion, and the separator before it is whatever
+      # the author wrote. Skipping everything that is not a word character
+      # reaches it without naming the em dash, whose width depends on the locale
+      # awk was started in.
+      print NR ":" (rest ~ /^[^A-Za-z0-9`]*new:/ ? "new" : "live") ":" path
     }
   ' "$doc")
 }

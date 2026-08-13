@@ -81,6 +81,13 @@ Both name paths relative to the project root. Neither is confined to the documen
 project whose documentation lives in `_docs/` may perfectly well need to reference product knowledge
 elsewhere in its tree, and `plan_dir` locates the zone rather than fencing what may be referenced.
 
+A story frequently promises a document that does not exist. It is written into the backlog, sits
+there while other work closes, and only then is implemented, so the page or the decision record it
+must leave behind cannot be on disk when the entry is first committed. An assertion opening with
+`new:` declares exactly that, and the path is exempt from the existence check for as long as the
+entry lives — before the work, when the file is absent, and after it, when the file is there and a
+closed story still names it. The path's shape is gated either way.
+
 ## A story is a diff, a durable document is a state
 
 This is the doctrine the two fields exist to serve.
@@ -110,7 +117,8 @@ Gated, by the linter:
 
 - Every `Amends` path is relative. An absolute path is rejected on its shape alone, because it
   resolves on one machine only.
-- Every `Amends` path resolves against the computed project root, in stories and epics alike.
+- Every `Amends` path resolves against the computed project root, in stories and epics alike, unless
+  its assertion opens with `new:`.
 - A config exists above the zone, and declares all three keys. Absence is a failure, not a warning:
   no tool can supply a plan directory or an iteration anchor on a project's behalf.
 - The declared `plan_dir` names the directory given, so a stale declaration is caught rather than
@@ -122,6 +130,9 @@ Not gated, deliberately:
   it governs the work or that it is where the behaviour belongs.
 - Whether the acceptance assertion actually reached the amended document. That is the one transfer
   the whole doctrine depends on, and no tool can see it.
+- Whether a `new:` promise was kept, or whether the marker is honest. A path marked new is one the
+  linter never opens, so a stale marker on a document that already exists costs nothing and a marker
+  on a document nobody wrote costs the promise.
 - `Governed by` paths are not checked at all today. Checking them is a new gate rather than a path
   fix, and adding a gate is a decision that has not been taken.
 

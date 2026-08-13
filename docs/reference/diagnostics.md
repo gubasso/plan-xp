@@ -103,7 +103,8 @@ other's rules.
 - Every question section has a `Blocks:` line.
 - A `.plan-xp.yml` exists at or above the zone, declares all three keys, and its `plan_dir` names the
   directory given.
-- Every `Amends` path is relative and resolves against the project root, in stories and epics alike.
+- Every `Amends` path is relative and, unless its assertion opens with `new:`, resolves against the
+  project root, in stories and epics alike.
 - A `story` or a `spike` has a fenced block under `Example`.
 - R1 and R2 hold: in `todo.yml` no ineligible entry sits above an eligible one, and in `backlog.yml`
   and `todo.yml` no entry sits above an entry it needs.

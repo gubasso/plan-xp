@@ -120,7 +120,8 @@ each one must end up carrying.
 Rules that are actually gated:
 
 - The path is relative to your project root. An absolute path is rejected on its shape alone.
-- The path must resolve. A document you are about to create must be created in the same change.
+- The path must resolve, unless the assertion opens with `new:`. Mark a document this work will
+  create that way, because a story sits in the backlog long before its work runs.
 - Only the leading inline-code token of a list item is treated as a path, so an assertion may
   mention a flag or a function in inline code without it being resolved.
 
@@ -176,8 +177,8 @@ $ git checkout docs/plan/stories/007-rate-limit.md
 ## What no gate will catch
 
 The linter proves a path resolves. It does not prove the document is the right one, that it genuinely
-governs the work, or that the acceptance assertion ever reached it. `Governed by` paths are not
-checked at all.
+governs the work, or that the acceptance assertion ever reached it. A path marked `new:` it does not
+open at all, so nothing catches a promise nobody kept. `Governed by` paths are not checked at all.
 
-All four are review responsibilities, and they are listed in the
+All five are review responsibilities, and they are listed in the
 [review checklist](../reference/review-checklist.md) precisely because nothing else will catch them.

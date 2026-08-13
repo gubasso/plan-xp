@@ -90,6 +90,8 @@ they stop running.
 
 ## Amends
 
+- `docs/decisions/ADR-0025-the-transition-commit-is-generated.md` — new: the message is derived from
+  the transition, and the configuration that enables it is opt-in.
 - `share/schema/plan-config.schema.json` — the `commit` block, with `type` and `scope` required
   inside it and `additionalProperties: false` as everywhere else.
 - `docs/reference/config.md` — the block, its two keys, and what absence means.
