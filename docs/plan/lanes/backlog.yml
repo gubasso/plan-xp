@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
 #
-# The journey continues here: the reduction to one command, the environment
-# report, and only then the views.
+# The journey continues here: the reduction to one command, the record of a
+# lane change and the writer that keeps it, the environment report, and only
+# then the views.
 lane: backlog
 stories:
 
@@ -12,6 +13,55 @@ stories:
     summary: "Turns the rank repair into a verb and reduces bin/ to one command. The writer's four guarantees are unchanged and are proven against the verb; check-plan goes, and no alias is kept because nothing outside this repository depends on the name."
     needs: ["004"]
     epic: "001"
+
+  - id: "023"
+    slug: transitions-are-recorded-events
+    type: chore
+    points: 3
+    summary: "Records the choice to state a lane transition in the record rather than infer it from commits, as three decision records carrying the options they beat and the outside evidence behind them, and corrects the charter clause that made the inferred design look mandatory."
+    needs: []
+    epic: "022"
+    tags: [governance]
+
+  - id: "024"
+    slug: the-transition-journal
+    type: story
+    points: 3
+    summary: "Gives a lane transition a written form the record holds and the linter reads with the tools it already has: one tab-separated line per event, one append-only stream per entry, and the checks that catch a defect in either."
+    needs: ["023"]
+    epic: "022"
+
+  - id: "025"
+    slug: plan-move
+    type: story
+    points: 3
+    summary: "Turns the three-file hand edit into one act that either happens entirely or not at all: the block relocates, the event is appended, the ranking is repaired, and every check runs before the first byte is written."
+    needs: ["016", "024"]
+    epic: "022"
+
+  - id: "026"
+    slug: plan-move-commits-the-transition
+    type: story
+    points: 2
+    summary: "Lands each lane change as its own commit, with a Conventional Commits message derived from the transition and carrying only the paths the move wrote, opt-in through a config block whose two keys have no defaults."
+    needs: ["025"]
+    epic: "022"
+
+  - id: "027"
+    slug: the-gate-requires-an-event
+    type: story
+    points: 3
+    summary: "Fails a record whose lane membership and journal disagree, which is the strongest claim a tool can make about how the record was written, while an entry that predates the journal still passes rather than being backfilled with an invented instant."
+    needs: ["025"]
+    epic: "022"
+
+  - id: "028"
+    slug: the-scaffold-teaches-the-transition-rule
+    type: story
+    points: 2
+    summary: "Teaches an adopting project that a lane change is the verb and never a file edit, with the invariant that holds it, the commit block it may opt into, and verb names substituted from the build that emitted the document."
+    needs: ["027"]
+    epic: "022"
 
   - id: "008"
     slug: plan-doctor
