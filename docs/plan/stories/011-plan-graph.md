@@ -34,6 +34,8 @@ in flight, and no dependency outside the base runtime.
 - A column opens when a node is drawn and closes on its last child, so a column is reused the moment
   it frees and the width is the number of edges in flight rather than the number of nodes.
 - `--unblocks <id>`, answering what closing one entry would make eligible.
+- The topological order and the eligibility predicate taken from the record library, so this drawing
+  and every other view of the same edges cannot disagree about them.
 - The prototype at `stories/011-plan-graph/graph-ladder` is rewritten into the program, not copied.
 
 ## Out of scope

@@ -38,6 +38,23 @@ stories:
     needs: ["027"]
     epic: "022"
 
+  - id: "030"
+    slug: the-machine-format-and-the-cached-plan
+    type: chore
+    points: 2
+    summary: "Records three decisions before the code that assumes them: where a machine format may live, what separates a cached plan from a second store, and why one verb resolves a single epic while another summarises them all. Each carries the options it beat."
+    needs: []
+    epic: "029"
+    tags: [governance]
+
+  - id: "031"
+    slug: the-record-library-answers-eligibility-and-order
+    type: story
+    points: 3
+    summary: "Moves the derived facts every reader needs into the one record library: the entry summary, the blocking set the open questions carry, the story document path, and a topological order, so a verb and the linter cannot disagree about what is eligible."
+    needs: ["004"]
+    epic: "029"
+
   - id: "008"
     slug: plan-doctor
     type: story
@@ -83,7 +100,7 @@ stories:
     type: story
     points: 3
     summary: "Renders the dependency graph and answers what closing one entry would make eligible, so a sequencing question is asked of the record instead of being reconstructed by eye across five lane files."
-    needs: ["004", "007"]
+    needs: ["004", "007", "031"]
     epic: "001"
 
   - id: "012"
@@ -109,3 +126,43 @@ stories:
     summary: "Composes the dashboard from the verbs that own its panels, so every number on it has exactly one implementation and the composite view computes nothing of its own."
     needs: ["009", "010", "011", "012"]
     epic: "002"
+
+  - id: "032"
+    slug: plan-epic
+    type: story
+    points: 3
+    summary: "Resolves one epic into its execution plan — the entries that serve it, the prerequisites they wait on including those serving another epic, what is eligible now, and the points — searched from the entries and ordered by the graph, never by the epic."
+    needs: ["007", "030", "031"]
+    epic: "029"
+
+  - id: "033"
+    slug: plan-epic-emits-json
+    type: story
+    points: 3
+    summary: "Emits the execution plan as JSON against a schema this project ships and gates, escaped without reaching for a tool, so an agent parses the plan instead of a drawing and receives the same answer the terminal render computes."
+    needs: ["032"]
+    epic: "029"
+
+  - id: "034"
+    slug: the-plan-lands-as-a-file
+    type: story
+    points: 2
+    summary: "Writes the rendered plan to a path under the user cache directory and prints it, for a session that cannot be handed a pipe. Four gated properties keep it a cache: rewritten every call, read by no verb, required by no check, and absent from every commit."
+    needs: ["033"]
+    epic: "029"
+
+  - id: "035"
+    slug: the-rollup-emits-json
+    type: story
+    points: 2
+    summary: "Adds the machine format to the all-epics rollup, with the progress arithmetic factored so the single-epic plan and the rollup cannot drift, and any composing view reads the number rather than recomputing it."
+    needs: ["009", "033"]
+    epic: "029"
+
+  - id: "036"
+    slug: the-method-teaches-the-epic-as-plan
+    type: story
+    points: 2
+    summary: "Teaches an adopting project both halves of the loop beside its record: planning writes an epic and the stories that serve it, and executing names that epic, takes one eligible entry, and asks again once it closes."
+    needs: ["034"]
+    epic: "029"

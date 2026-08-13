@@ -81,3 +81,6 @@ writes, and every panel is legible with the optional tools absent and the escape
 
 - 2026-08-13: the write no-go and the Core sentence were scoped to this epic's members when epic 021
   opened, so a verb that creates a zone is not read as a contradiction of a rule about reading one.
+- 2026-08-13: the data-format and second-store no-gos were scoped to this epic's members when epic
+  029 opened, so a verb that emits a parseable plan or caches one outside the project is not read as
+  a contradiction of a rule about what these views commit.
