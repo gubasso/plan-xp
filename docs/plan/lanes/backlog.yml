@@ -6,31 +6,6 @@
 lane: backlog
 stories:
 
-  - id: "016"
-    slug: plan-fix
-    type: story
-    points: 2
-    summary: "Turns the rank repair into a verb and reduces bin/ to one command. The writer's four guarantees are unchanged and are proven against the verb; check-plan goes, and no alias is kept because nothing outside this repository depends on the name."
-    needs: ["004"]
-    epic: "001"
-
-  - id: "023"
-    slug: transitions-are-recorded-events
-    type: chore
-    points: 3
-    summary: "Records the choice to state a lane transition in the record rather than infer it from commits, as three decision records carrying the options they beat and the outside evidence behind them, and corrects the charter clause that made the inferred design look mandatory."
-    needs: []
-    epic: "022"
-    tags: [governance]
-
-  - id: "024"
-    slug: the-transition-journal
-    type: story
-    points: 3
-    summary: "Gives a lane transition a written form the record holds and the linter reads with the tools it already has: one tab-separated line per event, one append-only stream per entry, and the checks that catch a defect in either."
-    needs: ["023"]
-    epic: "022"
-
   - id: "025"
     slug: plan-move
     type: story
