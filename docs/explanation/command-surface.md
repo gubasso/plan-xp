@@ -84,7 +84,7 @@ directory the walk started from — the one fact that explains the result.
 
 ## What this build ships, and what it does not
 
-Eight verbs: `help`, `version`, `init`, `next`, `validate`, `fix`, `epics`, and `epic`.
+Nine verbs: `help`, `version`, `init`, `next`, `validate`, `fix`, `epics`, `epic`, and `move`.
 
 `next` answers what to start, in one line of fields on stdout, and there is no flag for a machine
 format because the one format is already parseable. It is a head read: R1 makes the topmost entry of
@@ -132,6 +132,15 @@ commit can carry it. The argument against the charter's no-go is
 The plan includes prerequisites that serve another epic or none, marked by what they serve. Filtering
 to members would produce a plan that cannot be executed, and this project's own record is the proof:
 `009` carries `epic: "001"` and is what `035` waits on.
+
+`move` performs a lane transition: the block leaves one lane file and arrives in another, the event
+is appended to the entry's journal, and the rank repair runs last. Every check runs before the first
+byte, so it either does all of that or writes nothing and says which check stopped it.
+
+It never chooses a destination. The caller names one, and ADR-0004's rule that lane membership is a
+human decision is about the tool rather than about the flag it is reached by. Being already in the
+destination is a usage error at exit 2 — nothing about the record is wrong — while an ineligible
+destination is a failed check at exit 1.
 
 `plan help` names the unimplemented verbs under their own heading rather than staying silent about
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a

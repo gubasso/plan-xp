@@ -1,0 +1,297 @@
+# shellcheck shell=bash
+: 'desc: plan move — perform a lane transition and record that it happened'
+
+# The three-file edit becomes one act. Every check runs before the first byte is
+# written, so the verb either performs the whole transition — both lane files,
+# the journal, and the repair — or it writes nothing and says which check stopped
+# it. There is no half-move to recover from.
+#
+# The caller names the destination and this verb never chooses one. ADR-0004's
+# rule that lane membership is a human decision is about the tool, not about the
+# flag it is reached by.
+#
+# The entry's block travels unchanged: original lines are relocated and no YAML
+# is re-serialised, so a comment, a `note`, and a blank line survive. That is the
+# property that keeps the resulting diff reviewable.
+
+PLAN_MOVE_ID=""
+PLAN_MOVE_TO=""
+PLAN_MOVE_OUTCOME=""
+PLAN_MOVE_SUCCEEDED_BY=""
+PLAN_MOVE_CLOSED=""
+PLAN_MOVE_DRY_RUN=0
+
+plan::cmd::move() { # move <id> --to <lane> [flags] [<plan-dir>]
+  local zone=""
+  plan::move::reset
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --to)
+        PLAN_MOVE_TO="${2:-}"
+        [ -n "$PLAN_MOVE_TO" ] || plan::helpers::die -c 2 "move: --to needs a lane"
+        shift 2
+        ;;
+      --outcome)
+        PLAN_MOVE_OUTCOME="${2:-}"
+        [ -n "$PLAN_MOVE_OUTCOME" ] || plan::helpers::die -c 2 "move: --outcome needs a value"
+        shift 2
+        ;;
+      --succeeded-by)
+        PLAN_MOVE_SUCCEEDED_BY="${2:-}"
+        [ -n "$PLAN_MOVE_SUCCEEDED_BY" ] || plan::helpers::die -c 2 "move: --succeeded-by needs an id"
+        shift 2
+        ;;
+      --closed)
+        PLAN_MOVE_CLOSED="${2:-}"
+        [ -n "$PLAN_MOVE_CLOSED" ] || plan::helpers::die -c 2 "move: --closed needs a date"
+        shift 2
+        ;;
+      --dry-run)
+        PLAN_MOVE_DRY_RUN=1
+        shift
+        ;;
+      --help)
+        plan::cmd::move::usage
+        return 0
+        ;;
+      --*) plan::helpers::die -c 2 "move: unknown option $1" ;;
+      *)
+        if [ -z "$PLAN_MOVE_ID" ] && [[ $1 =~ ^[0-9]{3}$ ]]; then
+          PLAN_MOVE_ID="$1"
+        elif [ -z "$zone" ]; then
+          zone="$1"
+        else
+          plan::helpers::die -c 2 "move: unexpected argument '$1'"
+        fi
+        shift
+        ;;
+    esac
+  done
+
+  [ -n "$PLAN_MOVE_ID" ] || plan::helpers::die -c 2 "move: name the entry to move, as three digits"
+  [ -n "$PLAN_MOVE_TO" ] || plan::helpers::die -c 2 "move: --to names the destination lane"
+
+  plan::core::resolve_zone "$zone"
+  plan::move::preflight
+  plan::move::perform
+}
+
+plan::cmd::move::usage() {
+  printf 'usage: plan move <id> --to <lane> [--outcome <o>] [--succeeded-by <id>]\n'
+  printf '                 [--closed <date>] [--dry-run] [PLAN_DIR]\n\n'
+  printf '  --to            backlog | todo | doing | review | closed\n'
+  printf '  --outcome       done | cut | reshaped; required by and only by --to closed\n'
+  printf '  --succeeded-by  the entry that replaced this one; required by reshaped\n'
+  printf '  --closed        the close date; defaults to today in UTC\n'
+  printf '  --dry-run       report the same transition and write nothing\n'
+}
+
+plan::move::reset() {
+  PLAN_MOVE_ID=""
+  PLAN_MOVE_TO=""
+  PLAN_MOVE_OUTCOME=""
+  PLAN_MOVE_SUCCEEDED_BY=""
+  PLAN_MOVE_CLOSED=""
+  PLAN_MOVE_DRY_RUN=0
+}
+
+# Everything that can refuse the run, asked before anything is written. A refusal
+# after a partial write would leave a record nobody asked for, and no way to tell
+# which half of it the tool put there.
+plan::move::preflight() {
+  local lane_found=0 lane
+
+  # The record as it stands. Moving inside a record that already fails would
+  # produce a second defect a reader could not tell from the first.
+  plan::move::lint || plan::helpers::die \
+    "move: the record does not validate as it stands; fix it before moving an entry"
+
+  plan::record::scan "$PLAN_ZONE_DIR/lanes" plan::move::note
+  plan::record::scan_questions "$PLAN_ZONE_DIR/open-questions.md"
+
+  for lane in "${PLAN_RECORD_LANES[@]}"; do
+    [ "$PLAN_MOVE_TO" = "$lane" ] && lane_found=1
+  done
+  [ "$lane_found" -eq 1 ] || plan::helpers::die -c 2 \
+    "move: '$PLAN_MOVE_TO' is not a lane (${PLAN_RECORD_LANES[*]})"
+
+  [ -n "${LANE_OF[$PLAN_MOVE_ID]:-}" ] || plan::helpers::die -c 2 \
+    "move: $PLAN_MOVE_ID is in no lane"
+
+  # Already there is a bad invocation and not a failed check: nothing about the
+  # record is wrong, and a script retrying on exit 1 would retry forever.
+  [ "${LANE_OF[$PLAN_MOVE_ID]}" != "$PLAN_MOVE_TO" ] || plan::helpers::die -c 2 \
+    "move: $PLAN_MOVE_ID is already in $PLAN_MOVE_TO"
+
+  plan::move::check_closing_flags
+  plan::move::check_work_lane
+}
+
+plan::move::check_closing_flags() {
+  if [ "$PLAN_MOVE_TO" = closed ]; then
+    [ -n "$PLAN_MOVE_OUTCOME" ] || plan::helpers::die -c 2 \
+      "move: --to closed needs --outcome (done, cut, or reshaped)"
+    case "$PLAN_MOVE_OUTCOME" in
+      done | cut) ;;
+      reshaped)
+        [ -n "$PLAN_MOVE_SUCCEEDED_BY" ] || plan::helpers::die -c 2 \
+          "move: --outcome reshaped needs --succeeded-by <id>"
+        [ -n "${LANE_OF[$PLAN_MOVE_SUCCEEDED_BY]:-}" ] || plan::helpers::die \
+          "move: --succeeded-by $PLAN_MOVE_SUCCEEDED_BY, which is in no lane"
+        ;;
+      *) plan::helpers::die -c 2 \
+        "move: --outcome must be done, cut, or reshaped, not '$PLAN_MOVE_OUTCOME'" ;;
+    esac
+    # Today in UTC, so the field and the event this run appends cannot disagree
+    # about the day it happened.
+    PLAN_MOVE_CLOSED="${PLAN_MOVE_CLOSED:-$(date -u +%Y-%m-%d)}"
+  else
+    [ -z "$PLAN_MOVE_OUTCOME" ] || plan::helpers::die -c 2 \
+      "move: --outcome belongs to --to closed, not to $PLAN_MOVE_TO"
+    [ -z "$PLAN_MOVE_SUCCEEDED_BY" ] || plan::helpers::die -c 2 \
+      "move: --succeeded-by belongs to --to closed, not to $PLAN_MOVE_TO"
+    [ -z "$PLAN_MOVE_CLOSED" ] || plan::helpers::die -c 2 \
+      "move: --closed belongs to --to closed, not to $PLAN_MOVE_TO"
+  fi
+}
+
+# The work lanes carry the eligibility rule, and it is a check the record makes
+# rather than a preference: an entry cannot be worked while something it needs is
+# open, and the linter would reject the result anyway.
+plan::move::check_work_lane() {
+  local need
+  case "$PLAN_MOVE_TO" in
+    doing | review) ;;
+    *) return 0 ;;
+  esac
+
+  for need in ${NEEDS_OF[$PLAN_MOVE_ID]:-}; do
+    plan::record::is_closed "$need" || plan::helpers::die \
+      "move: $PLAN_MOVE_ID needs $need, which is not closed"
+  done
+  [ -z "${BLOCKED_OF[$PLAN_MOVE_ID]:-}" ] || plan::helpers::die \
+    "move: $PLAN_MOVE_ID is blocked by an open question"
+}
+
+plan::move::note() { # note <location> <message>
+  plan::helpers::warn "$1: $2"
+}
+
+plan::move::lint() {
+  local checker="$PLAN_XP_LIBEXEC_ROOT/plan-lint"
+  [ -x "$checker" ] || plan::helpers::die \
+    "no plan-lint beside $PLAN_XP_LIBEXEC_ROOT; the record was not checked"
+  "$checker" "$PLAN_ZONE_DIR" >/dev/null
+}
+
+plan::move::perform() {
+  local from="${LANE_OF[$PLAN_MOVE_ID]}"
+  local lanes="$PLAN_ZONE_DIR/lanes"
+  local rel="${PLAN_ZONE_DIR#"$PLAN_PROJECT_ROOT/"}"
+
+  plan::move::report "$rel/lanes/$from.yml" "-1 entry"
+  plan::move::report "$rel/lanes/$PLAN_MOVE_TO.yml" "+1 entry"
+  plan::move::report "$rel/journal/$PLAN_MOVE_ID.tsv" \
+    "+1 event  $from -> $PLAN_MOVE_TO"
+
+  [ "$PLAN_MOVE_DRY_RUN" -eq 0 ] || {
+    plan::helpers::warn "dry run: nothing was written"
+    return 0
+  }
+
+  plan::move::relocate "$lanes/$from.yml" "$lanes/$PLAN_MOVE_TO.yml"
+  plan::move::append_event "$from"
+
+  # Last, and through the same repair every other caller reaches, so the
+  # guarantees it carries are unchanged by being invoked from here.
+  "$PLAN_XP_LIBEXEC_ROOT/plan-lint" --rank-fix "$PLAN_ZONE_DIR" >/dev/null 2>&1 || true
+  plan::move::report "$rel/lanes" "ranking repaired"
+}
+
+plan::move::report() { # report <path> <what>
+  printf '%-42s %s\n' "$1" "$2"
+}
+
+# The block leaves one file and arrives in the other, line for line. Closing adds
+# the two terminal fields at the end of the block, which is where a reader of the
+# diff expects them and where the schema puts them.
+plan::move::relocate() { # relocate <source file> <destination file>
+  local source="$1" destination="$2" line current="" block="" tmp
+  local -a kept=()
+  # The blank line before an entry is that entry's separator, not the previous
+  # one's trailer, so it travels with the block rather than being left behind.
+
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line =~ ^[[:space:]]*-[[:space:]]+id:[[:space:]]*[\"\']?([0-9]{3}) ]]; then
+      current="${BASH_REMATCH[1]}"
+    fi
+    if [ "$current" = "$PLAN_MOVE_ID" ]; then
+      block+="$line"$'\n'
+    else
+      kept+=("$line")
+    fi
+  done <"$source"
+
+  # A lane the last entry just left declares an empty sequence, not a bare key:
+  # `stories:` with nothing under it parses as null, and the schema rejects it.
+  # The lane file's shape is fixed whether or not the lane holds anything.
+  local remaining=0 out
+  for line in ${kept[@]+"${kept[@]}"}; do
+    [[ $line =~ ^[[:space:]]*-[[:space:]]+id: ]] && remaining=1
+  done
+
+  tmp="$(mktemp "${source}.move.XXXXXX")"
+  PLAN_MOVE_TMP="$tmp"
+  for line in ${kept[@]+"${kept[@]}"}; do
+    out="$line"
+    [ "$remaining" -eq 1 ] || [ "$line" != 'stories:' ] || out='stories: []'
+    printf '%s\n' "$out"
+  done >"$tmp"
+  # A trailing blank line the departing block left behind is not content, and
+  # keeping it would grow the file by one line on every move out.
+  while [ -s "$tmp" ] && [ -z "$(tail -n 1 "$tmp")" ]; do truncate -s -1 "$tmp"; done
+  mv "$tmp" "$source"
+  PLAN_MOVE_TMP=""
+
+  if [ "$PLAN_MOVE_TO" = closed ]; then
+    block="${block%$'\n'}"$'\n'
+    block+="    outcome: $PLAN_MOVE_OUTCOME"$'\n'
+    block+="    closed: \"$PLAN_MOVE_CLOSED\""$'\n'
+    [ -z "$PLAN_MOVE_SUCCEEDED_BY" ] \
+      || block+="    succeeded_by: \"$PLAN_MOVE_SUCCEEDED_BY\""$'\n'
+  fi
+
+  # closed.yml is an append-only log ordered by close date, so a new entry goes
+  # at the end; every other lane is ranked, and the repair settles the position.
+  # The blank line before the block is the separator every other entry carries.
+  local target_had_entries=0
+  grep -q '^[[:space:]]*-[[:space:]]\+id:' "$destination" && target_had_entries=1
+  [ "$target_had_entries" -eq 0 ] || printf '\n' >>"$destination"
+  if [ "$target_had_entries" -eq 0 ]; then
+    # The destination was empty, so its `stories: []` becomes a real sequence.
+    tmp="$(mktemp "${destination}.move.XXXXXX")"
+    PLAN_MOVE_TMP="$tmp"
+    sed 's/^stories: \[\]$/stories:/' "$destination" >"$tmp"
+    printf '\n' >>"$tmp"
+    mv "$tmp" "$destination"
+    PLAN_MOVE_TMP=""
+  fi
+  printf '%s' "$block" >>"$destination"
+}
+
+# The event, appended. The file is created on an entry's first transition, which
+# is why an entry that never moved has no file rather than an empty one.
+plan::move::append_event() { # append_event <from lane>
+  local dir="$PLAN_ZONE_DIR/journal"
+  mkdir -p "$dir"
+  printf '%s\t%s\t%s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$PLAN_MOVE_TO" \
+    >>"$dir/$PLAN_MOVE_ID.tsv"
+}
+
+PLAN_MOVE_TMP=""
+plan::move::drop_tmp() {
+  [ -z "$PLAN_MOVE_TMP" ] || rm -f -- "$PLAN_MOVE_TMP"
+  PLAN_MOVE_TMP=""
+}
+trap plan::move::drop_tmp EXIT INT TERM

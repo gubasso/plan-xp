@@ -16,6 +16,7 @@ plan epic <id> --json          # the same answer, against the shipped schema
 plan epic <id> --write         # that payload to the user cache; prints the path
 plan fix --slots [<plan-dir>]  # legal candidates per position; writes nothing
 plan fix [<plan-dir>]          # the one mode that writes
+plan move <id> --to <lane>     # perform a transition; writes three files
 ```
 
 `plan validate` and `plan fix` run one implementation of the checks, so the gate a hook calls and the
@@ -60,6 +61,10 @@ The journal's checks are in [Transition journal](./transition-journal.md), which
 belongs to. Two of them are warnings rather than failures: an out-of-order pair, which a person
 repairs by reading two adjacent lines, and a last event disagreeing with the entry's lane, which a
 record written before the journal existed cannot help.
+
+`plan move` is the third verb that writes, and the only one that writes to a record a person
+maintains. Its preflight runs entire before any byte: a refused move leaves every file byte-identical,
+which is what makes a half-move impossible rather than merely unlikely.
 
 `plan init` is the other verb that writes, and it writes only paths it creates.
 

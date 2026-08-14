@@ -124,6 +124,24 @@ record to judge.
 	the slug, the two point counts, what is open, and whether the epic is
 	closed out — derived, and not the same claim as done.
 
+*move* <id> --to <lane> [flags] [<plan-dir>]
+	Perform a lane transition: relocate the entry's block, append the event
+	to _journal/<id>.tsv_, and repair the ranking. Every check runs before
+	the first byte is written, so the command performs the whole transition
+	or writes nothing and names the check that stopped it.
+
+	The block is relocated line for line and no YAML is re-serialised, so a
+	comment, a _note_, and a blank line survive the move.
+
+	*--to closed* requires *--outcome* (_done_, _cut_, or _reshaped_);
+	_reshaped_ additionally requires *--succeeded-by*. *--closed* defaults to
+	today in UTC so the field and the event cannot disagree. *--dry-run*
+	prints the same report and writes nothing.
+
+	Moving into _doing_ or _review_ requires every id in _needs_ closed and
+	no open question naming the entry; failing that is exit 1. Naming the
+	lane the entry already occupies is exit 2.
+
 *version*
 	Print the version string on stdout and nothing else.
 
