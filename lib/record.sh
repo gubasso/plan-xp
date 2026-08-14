@@ -298,6 +298,68 @@ plan::record::eligible_ids() { # eligible_ids -> ids, one per line
   return 0
 }
 
+# The epic documents, by id, in id order. An epic exists because a document does;
+# an entry carrying an id no document claims is a defect for the gate to name,
+# not a row for a view to invent.
+plan::record::epic_ids() { # epic_ids <zone dir> -> ids, one per line
+  local dir="$1/epics" file base
+  [ -d "$dir" ] || return 0
+  while IFS= read -r file; do
+    base="$(basename "$file" .md)"
+    printf '%s\n' "${base%%-*}"
+  done < <(find "$dir" -maxdepth 1 -type f -name '*.md' | sort)
+}
+
+plan::record::epic_slug() { # epic_slug <zone dir> <epic id>
+  local file base
+  file="$(find "$1/epics" -maxdepth 1 -type f -name "$2-*.md" 2>/dev/null | head -n 1)"
+  [ -n "$file" ] || return 0
+  base="$(basename "$file" .md)"
+  printf '%s\n' "${base#*-}"
+}
+
+# Membership, searched from the entries. It runs one way by design: the document
+# holds no list, so nothing can disagree with this answer.
+plan::record::epic_members() { # epic_members <epic id> -> ids, one per line
+  local id
+  for id in "${ALL_IDS[@]}"; do
+    [ "${EPIC_OF[$id]:-}" = "$1" ] && printf '%s\n' "$id"
+  done
+  return 0
+}
+
+# The progress arithmetic, in one place, because every view of it must agree.
+# `done` delivers. `cut` counts in the denominator alone — the work was scoped
+# and then dropped, so the total is what was promised and the numerator is what
+# arrived. `reshaped` counts through its successor, so re-scoped work is neither
+# counted twice nor lost.
+#
+# Emits `<closed points> <total points> <open count>`.
+plan::record::epic_points() { # epic_points <epic id...> or ids on stdin
+  local id closed=0 total=0 open=0 succ
+  while read -r id; do
+    [ -n "$id" ] || continue
+    total=$((total + ${POINTS_OF[$id]:-0}))
+    plan::record::is_closed "$id" || {
+      open=$((open + 1))
+      continue
+    }
+    case "${OUTCOME_OF[$id]:-}" in
+      done) closed=$((closed + ${POINTS_OF[$id]:-0})) ;;
+      cut) ;;
+      reshaped)
+        # Through the successor, and only when it delivered. A chain longer than
+        # one link has no defined reading, so this follows exactly one and lets a
+        # longer chain report the part it can stand behind.
+        succ="${SUCC_OF[$id]:-}"
+        [ -n "$succ" ] && [ "${OUTCOME_OF[$succ]:-}" = 'done' ] \
+          && closed=$((closed + ${POINTS_OF[$id]:-0}))
+        ;;
+    esac
+  done
+  printf '%s %s %s\n' "$closed" "$total" "$open"
+}
+
 plan::record::lane_ids() { # lane_ids <lane>
   local lane="$1" id
   for id in "${ALL_IDS[@]}"; do

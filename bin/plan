@@ -46,11 +46,15 @@ export PLAN_XP_LIB_DIR
 # helpers is eager because every other file calls its diagnostics; loader and
 # core are eager because dispatch itself lives in them, and record is eager
 # because resolving the plan directory happens in the frame, ahead of any verb.
+# render is eager because it is small, has no side effects, and a verb reaching
+# for a renderer mid-draw is a worse failure than a source that always ran.
 # Verb files are not.
 # shellcheck source=../lib/helpers.sh
 source "$PLAN_XP_LIB_DIR/helpers.sh"
 # shellcheck source=../lib/record.sh
 source "$PLAN_XP_LIB_DIR/record.sh"
+# shellcheck source=../lib/render.sh
+source "$PLAN_XP_LIB_DIR/render.sh"
 # shellcheck source=../lib/loader.sh
 source "$PLAN_XP_LIB_DIR/loader.sh"
 # shellcheck source=../lib/core.sh

@@ -11,6 +11,7 @@ plan - work with a project's plan zone
 *plan validate* [<plan-dir>]++
 *plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
 	[--markdownlint] [--print-hooks] [--dry-run]++
+*plan epics* [<plan-dir>]++
 *plan fix* [--slots] [<plan-dir>]
 
 # DESCRIPTION
@@ -91,6 +92,14 @@ record to judge.
 	naming whether the schema half ran; when the checker is absent that line
 	says so rather than passing silently. Exits 1 when either half rejects
 	the record.
+
+*epics* [<plan-dir>]
+	One row per document under _epics/_: the id, the slug, a bar of points
+	closed over points total, and the count of entries not yet closed.
+	Membership is searched from the entries, which is the one direction it
+	runs — the document holds no member list. An epic no entry has joined
+	renders at zero rather than being omitted, and an empty _epics/_ exits 0
+	with no output. It reports no epic as stale.
 
 *version*
 	Print the version string on stdout and nothing else.

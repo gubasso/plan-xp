@@ -33,7 +33,7 @@ not implemented in this build:
   Each of the following is a story in this project's own plan record, not a
   command you can run. Until one lands, the capability it names is unavailable.
 
-    board  graph  velocity  flow  epics  dashboard  doctor
+    board  graph  velocity  flow  dashboard  doctor
 
 exit codes:
   0  the command did what was asked

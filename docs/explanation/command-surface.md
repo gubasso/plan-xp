@@ -84,7 +84,7 @@ directory the walk started from — the one fact that explains the result.
 
 ## What this build ships, and what it does not
 
-Six verbs: `help`, `version`, `init`, `next`, `validate`, and `fix`.
+Seven verbs: `help`, `version`, `init`, `next`, `validate`, `fix`, and `epics`.
 
 `next` answers what to start, in one line of fields on stdout, and there is no flag for a machine
 format because the one format is already parseable. It is a head read: R1 makes the topmost entry of
@@ -104,6 +104,11 @@ reported and left alone. It supplies no path it was not given — the root is `-
 directory, never discovered — and the zone it emits is validated by the checks shipped beside it
 rather than trusted. The full rule is
 [ADR-0020](../decisions/ADR-0020-the-scaffold-writes-only-what-it-creates.md).
+
+`epics` rolls up every end state: one row per document under `epics/`, points closed over points
+total, and the count still open. Membership is searched from the entries, which is the one direction
+it runs, and completion is derived on every read. It reports no verdict on whether an epic should be
+retired, because no threshold a tool picks would be one anybody agreed to.
 
 `plan help` names the unimplemented verbs under their own heading rather than staying silent about
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a

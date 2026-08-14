@@ -66,7 +66,7 @@ setup() {
   shipped_block="$("$PLAN" help |
     awk '/^commands in this build:/ { grab = 1; next } grab && /^$/ { exit } grab { print $1 }')"
   local verb
-  for verb in board graph velocity flow epics dashboard doctor; do
+  for verb in board graph velocity flow dashboard doctor; do
     refute [ "$(printf '%s\n' "$shipped_block" | grep -Fx "$verb")" = "$verb" ]
   done
 }

@@ -7,17 +7,16 @@ classes of thing they can say. Why the classes are split this way is
 ## Modes
 
 ```bash
-plan validate [<plan-dir>]           # the linter's verdict and the schema half; writes nothing
-plan next [<plan-dir>]               # what to start, in one line; writes nothing
-plan validate <plan-dir>                # validate; writes nothing
-plan fix --slots <plan-dir>   # report legal candidates per position; writes nothing
-plan fix <plan-dir>     # the one mode that writes
-plan fix --help                    # usage
+plan validate [<plan-dir>]     # the checks and the schema half; writes nothing
+plan next [<plan-dir>]         # what to start, in one line; writes nothing
+plan epics [<plan-dir>]        # every end state and what remains; writes nothing
+plan fix --slots [<plan-dir>]  # legal candidates per position; writes nothing
+plan fix [<plan-dir>]          # the one mode that writes
 ```
 
-`plan validate` and `plan fix` run one implementation of the checks, so the gate a hook calls and the gate a
-person calls are one implementation. It adds the schema checks when `check-jsonschema` is on PATH,
-and reports which of the two happened:
+`plan validate` and `plan fix` run one implementation of the checks, so the gate a hook calls and the
+gate a person calls cannot disagree. `validate` adds the schema checks when `check-jsonschema` is on
+PATH, and reports which of the two happened:
 
 ```console
 $ plan validate
@@ -41,7 +40,12 @@ The plan directory is optional on every verb. Neither it nor anything else has a
 default, for the reason in [Config](./config.md); what a verb has instead is the walk described in
 [Command surface](../explanation/command-surface.md).
 
-`plan init` is the other program that writes, and it writes only paths it creates.
+`plan epics` reports every end state at zero rather than omitting one nothing has joined, and exits 0
+on an empty `epics/` with no output at all. It judges no epic as stale: completion is derived, and
+whether a finished end state should be retired is a review question with no threshold a tool can
+pick.
+
+`plan init` is the other verb that writes, and it writes only paths it creates.
 
 | Condition                                                           | Exit |
 | ------------------------------------------------------------------- | ---- |
