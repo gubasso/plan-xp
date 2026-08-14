@@ -3,46 +3,4 @@
 # Waiting on a reader. The points an iteration counts are the ones a review
 # accepted, so an entry sits here until somebody has read what it changed.
 lane: review
-stories:
-
-  - id: "030"
-    slug: the-machine-format-and-the-cached-plan
-    type: chore
-    points: 2
-    summary: "Records three decisions before the code that assumes them: where a machine format may live, what separates a cached plan from a second store, and why one verb resolves a single epic while another summarises them all. Each carries the options it beat."
-    needs: []
-    epic: "029"
-    tags: [governance]
-
-  - id: "031"
-    slug: the-record-library-answers-eligibility-and-order
-    type: story
-    points: 3
-    summary: "Moves the derived facts every reader needs into the one record library: the entry summary, the blocking set the open questions carry, the story document path, and a topological order, so a verb and the linter cannot disagree about what is eligible."
-    needs: ["004"]
-    epic: "029"
-
-  - id: "007"
-    slug: the-render-toolkit
-    type: story
-    points: 3
-    summary: "Builds the shared rendering toolkit every panel draws through, so a bar, a column, and a truncation have one implementation, and every view stays legible with the optional tools absent and the escapes stripped."
-    needs: ["004"]
-    epic: "001"
-
-  - id: "023"
-    slug: transitions-are-recorded-events
-    type: chore
-    points: 3
-    summary: "Records the choice to state a lane transition in the record rather than infer it from commits, as three decision records carrying the options they beat and the outside evidence behind them, and corrects the charter clause that made the inferred design look mandatory."
-    needs: []
-    epic: "022"
-    tags: [governance]
-
-  - id: "016"
-    slug: plan-fix
-    type: story
-    points: 2
-    summary: "Turns the rank repair into a verb and reduces bin/ to one command. The writer's four guarantees are unchanged and are proven against the verb; the checks move under libexec and no alias is kept, because nothing outside this repository depends on the name."
-    needs: ["004"]
-    epic: "001"
+stories: []
