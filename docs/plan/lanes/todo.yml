@@ -1,8 +1,32 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
 #
-# The round that makes an epic resolve to its execution plan: the decisions
-# first, then the library every reader shares, the toolkit the render draws
-# through, and only then the verbs. The round that makes a lane change
-# something the program performs runs behind it.
+# The round that finishes what `move` started. The lost update goes first,
+# because a record that drops a transition undermines every claim the journal
+# makes; then the two transitions the program still refuses, so the verb covers
+# the space and nobody is driven back to editing a lane by hand.
 lane: todo
-stories: []
+stories:
+
+  - id: "058"
+    slug: two-writers-cannot-lose-a-transition
+    type: story
+    points: 2
+    summary: "Holds an exclusive lock on the zone across the read and the write, so two people or two agents transitioning at the same moment both leave their event in the record instead of one replacing the other."
+    needs: ["025"]
+    epic: "022"
+
+  - id: "056"
+    slug: reopening-is-a-transition
+    type: story
+    points: 3
+    summary: "Returns a closed entry to a working lane through the verb, dropping the terminal fields while the journal keeps the close, so the one transition the program refuses stops being the one a person performs by hand."
+    needs: ["027"]
+    epic: "022"
+
+  - id: "057"
+    slug: deleting-an-entry-leaves-a-tombstone
+    type: story
+    points: 3
+    summary: "Removes an entry that should never have existed, refusing while anything still names it, and keeps the journal as a tombstone so the id it held is never issued to something else."
+    needs: ["027"]
+    epic: "022"

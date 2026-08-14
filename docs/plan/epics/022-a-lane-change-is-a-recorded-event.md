@@ -90,9 +90,10 @@ record rather than two stores.
 
 ## Done when
 
-`plan move` is the way an entry changes lane in this project and in a scaffolded one; every open
-entry that moved under it has a journal whose last event names the lane it sits in; the linter fails
-a record where those disagree and says which side is wrong; `plan flow` reports age, dwell, and
+`plan move` is the way an entry changes lane in this project and in a scaffolded one; no transition
+the record permits is left to a hand edit; two writers at once both leave their event behind; every
+open entry that moved under it has a journal whose last event names the lane it sits in; the linter
+fails a record where those disagree and says which side is wrong; `plan flow` reports age, dwell, and
 rework from the journal alone in a `--depth 1` clone; and the reasoning, the alternatives, and the
 outside evidence behind all of it are readable in this repository with no network.
 
@@ -101,3 +102,7 @@ outside evidence behind all of it are readable in this repository with no networ
 - 2026-08-14: the operations that are not lane moves were pulled into this end state when `move`
   refused to reopen a closed entry and no document said whether that was unsupported or forbidden. A
   verb that performs transitions owes a reader the boundary of what it will not do.
+- 2026-08-14: the obligation became coverage rather than description. A record whose transitions are
+  performed by a verb cannot leave one of them to a hand edit, so reopening and deletion are stories
+  here rather than rows in a table of answers. Surveying the space also found a lost update between
+  two concurrent writers, which belongs to the same claim.
