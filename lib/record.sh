@@ -298,6 +298,67 @@ plan::record::eligible_ids() { # eligible_ids -> ids, one per line
   return 0
 }
 
+# The transition journal: one append-only stream per entry, at
+# <zone>/journal/<id>.tsv, three tab-separated fields per line — the instant, the
+# lane left, the lane entered. The id is the filename, so it is never written
+# twice, for the same reason an entry carries no `status`.
+#
+# The parse lives here and the judgment stays with the caller: what a malformed
+# line means is a gate's question, and every reader needs the parse either way.
+declare -A JOURNAL_LAST_OF JOURNAL_COUNT_OF
+
+plan::record::journal_path() { # journal_path <zone dir> <id>
+  printf '%s/journal/%s.tsv\n' "$1" "$2"
+}
+
+# Every event of one entry, as `<at>US<from>US<to>`, in file order. A line this
+# cannot read is emitted as `!malformed` with the raw text, so the caller can
+# report it against a location rather than discovering a gap.
+plan::record::journal_events() { # journal_events <zone dir> <id>
+  local file
+  file="$(plan::record::journal_path "$1" "$2")"
+  [ -f "$file" ] || return 0
+  awk -F'\t' '
+    { printf "%d\037", NR }
+    NF != 3 || $1 == "" || $2 == "" || $3 == "" { printf "!malformed\037\037%s\n", $0; next }
+    { printf "%s\037%s\037%s\n", $1, $2, $3 }
+  ' "$file"
+}
+
+# The whole journal directory, filling the lane an entry's last event names and
+# how many events it carries. An entry with no file has neither, which is the
+# honest representation of an entry that has never moved.
+plan::record::scan_journal() { # scan_journal <zone dir>
+  local dir="$1/journal" file id at to count last
+  JOURNAL_LAST_OF=()
+  JOURNAL_COUNT_OF=()
+  [ -d "$dir" ] || return 0
+
+  while IFS= read -r file; do
+    id="$(basename "$file" .tsv)"
+    count=0
+    last=""
+    # Only the instant and the lane entered matter here; the lane left is read by
+    # the caller that judges the line, not by the summary this builds.
+    while IFS=$'\037' read -r _ at _ to; do
+      count=$((count + 1))
+      [ "$at" = '!malformed' ] || last="$to"
+    done < <(plan::record::journal_events "$1" "$id")
+    # shellcheck disable=SC2034  # the model is read by this file's consumers
+    JOURNAL_COUNT_OF[$id]="$count"
+    # shellcheck disable=SC2034  # the model is read by this file's consumers
+    [ -z "$last" ] || JOURNAL_LAST_OF[$id]="$last"
+  done < <(find "$dir" -maxdepth 1 -type f -name '*.tsv' | sort)
+}
+
+plan::record::journal_ids() { # journal_ids <zone dir>
+  local dir="$1/journal" file
+  [ -d "$dir" ] || return 0
+  while IFS= read -r file; do
+    basename "$file" .tsv
+  done < <(find "$dir" -maxdepth 1 -type f -name '*.tsv' | sort)
+}
+
 # The epic documents, by id, in id order. An epic exists because a document does;
 # an entry carrying an id no document claims is a defect for the gate to name,
 # not a row for a view to invent.

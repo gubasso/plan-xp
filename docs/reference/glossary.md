@@ -31,9 +31,9 @@ Each term points to the page that owns its rules.
   [Lane entry](./lane-entry.md).
 - `project root` — the directory an outbound reference resolves against, being the directory that
   holds `.plan-xp.yml`. Rules: [Host integration](../explanation/host-integration.md).
-- `review dwell` — time between entry into and exit from `review`, derived from history. Rules:
+- `review dwell` — time between entry into and exit from `review`, derived from the journal. Rules:
   [The plan record](../explanation/plan-record.md).
-- `rework rounds` — entries into `doing` beyond the first, derived from history. Rules:
+- `rework rounds` — entries into `doing` beyond the first, derived from the journal. Rules:
   [The plan record](../explanation/plan-record.md).
 - `spike` — time-boxed research whose output is an answer rather than behaviour. Rules:
   [Stories and estimation](../explanation/stories-and-estimation.md).
@@ -41,6 +41,10 @@ Each term points to the page that owns its rules.
   [Stories and estimation](../explanation/stories-and-estimation.md).
 - `task` — an implementation step inside a story, not a separate plan record. Rules:
   [Story and epic headings](./story-headings.md).
+- `transition event` — one lane change, stated by the record as an instant, the lane left, and the
+  lane entered. Rules: [Transition journal](./transition-journal.md).
+- `transition journal` — one append-only stream per entry, holding that entry's transition events.
+  Rules: [Transition journal](../explanation/transition-journal.md).
 - `velocity` — points from done entries per configured iteration, derived rather than stored. Rules:
   [Stories and estimation](../explanation/stories-and-estimation.md).
 - `warning` — a diagnostic the writer can repair, reported without affecting an exit code. Rules:

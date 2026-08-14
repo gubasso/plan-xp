@@ -28,6 +28,13 @@ puts on any verb that offers one. `plan epics --json` shares that verb's arithme
 schema: the two payloads answer different questions and take their numbers from one implementation,
 which a case asserts directly.
 
+The linter reads a second file kind too. A transition journal has no schema — validating one would
+need a JSON parser to read what the schema described, and that is the dependency the narrow subset
+exists to avoid — so every check on it is the linter's, including the one that spans the two halves:
+an entry's last event must name the lane it sits in. That check is what makes the lane files and the
+journal one record rather than two stores. See
+[Transition journal](./transition-journal.md).
+
 The split is not an implementation detail. It is what lets a project wire schema validation into an
 editor and get instant feedback on the file being typed, while the expensive whole-record check runs
 once at commit time.

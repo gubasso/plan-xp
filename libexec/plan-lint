@@ -59,6 +59,7 @@ LANE_DIR="$PLAN_DIR/lanes"
 STORY_DIR="$PLAN_DIR/stories"
 EPIC_DIR="$PLAN_DIR/epics"
 QUESTIONS="$PLAN_DIR/open-questions.md"
+JOURNAL_DIR="$PLAN_DIR/journal"
 WORK_LANES=(doing review)
 status=0
 rank_status=0
@@ -315,6 +316,69 @@ if [ -f "$QUESTIONS" ]; then
     section && /^[ \t]*Blocks:/ { blocks=1 }
     END { if (section && !blocks) printf "%d\t%s\n", line, title }
   ' "$QUESTIONS")
+fi
+
+# The transition journal. Every check here is local to one journal except the
+# last, which is the whole reason the journal and the lane files are one record
+# rather than two stores.
+plan::record::scan_journal "$PLAN_DIR"
+if [ -d "$JOURNAL_DIR" ]; then
+  # `now` once, so every event in one run is judged against one instant. Asking
+  # per line would let a long run accept an event it rejected a moment earlier.
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+  while IFS= read -r id; do
+    loc_file="$JOURNAL_DIR/$id.tsv"
+
+    # A journal for an id no lane carries names an entry that does not exist,
+    # and no reader can tell whether the file or the record is the mistake.
+    if [ -z "${LANE_OF[$id]:-}" ]; then
+      fail "$loc_file" "journal for $id, which is in no lane"
+      continue
+    fi
+
+    previous=""
+    while IFS=$'\037' read -r ln at from to; do
+      loc="$loc_file:$ln"
+
+      if [ "$at" = '!malformed' ]; then
+        fail "$loc" "not three tab-separated fields: $to"
+        continue
+      fi
+
+      # Lexical order is chronological order only while every instant is written
+      # the same way, which is what makes the monotonicity check below meaningful
+      # without parsing a date.
+      case "$at" in
+        [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) ;;
+        *) fail "$loc" "timestamp '$at' is not RFC 3339 UTC with a Z suffix and second precision" ;;
+      esac
+
+      for lane_name in "$from" "$to"; do
+        case " ${PLAN_RECORD_LANES[*]} " in
+          *" $lane_name "*) ;;
+          *) fail "$loc" "unknown lane '$lane_name'" ;;
+        esac
+      done
+
+      # An event after now is a clock that is wrong or a value that was invented,
+      # and both make every measure derived from the journal wrong.
+      [[ $at > $now ]] && fail "$loc" "event is dated after now ($at > $now)"
+
+      # Out of order is repairable by a person reading two adjacent lines, and
+      # nothing downstream breaks on it, so it is a warning rather than a gate.
+      [ -z "$previous" ] || [[ $at < $previous ]] \
+        && [ -n "$previous" ] && warn "$loc" "event precedes the event above it"
+      previous="$at"
+    done < <(plan::record::journal_events "$PLAN_DIR" "$id")
+
+    # The one check spanning the two halves. It is a warning here and a failure
+    # later: a record written before the journal existed has to be able to pass
+    # while the writer that maintains it is still being built.
+    last="${JOURNAL_LAST_OF[$id]:-}"
+    [ -z "$last" ] || [ "$last" = "${LANE_OF[$id]}" ] \
+      || warn "$loc_file" "last event says '$last' but $id sits in ${LANE_OF[$id]}.yml"
+  done < <(plan::record::journal_ids "$PLAN_DIR")
 fi
 
 # Cycles come out of the library's order, which reports one through the sink it

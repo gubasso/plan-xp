@@ -20,6 +20,8 @@ instantiates, not an index of anything that exists here.
     <id>-<slug>/        non-narrative artifacts; only when needed
   epics/                only when a goal outgrows one story
     <id>-<slug>.md
+  journal/              only once an entry has moved
+    <id>.tsv            that entry's transitions, appended
 ```
 
 All five lane files exist even when one is empty. A missing lane file is a failure, not an empty
@@ -27,9 +29,11 @@ lane: the record's shape is fixed so that a reader never has to ask whether a la
 merely unused.
 
 `epics/` is created only when a goal outgrows one story. `stories/<id>-<slug>/` is created only when
-a story produces a trace, a fixture, or a diagram source.
+a story produces a trace, a fixture, or a diagram source. `journal/<id>.tsv` is created on that
+entry's first transition — an entry that has never moved has no file, rather than a file holding
+nothing; see [Transition journal](./transition-journal.md).
 
-`plan init` creates everything above except those two, and the config it writes at the project root.
+`plan init` creates everything above except those three, and the config it writes at the project root.
 It creates no `epics/` and no first story: both are earned, and an invented one would have to be
 deleted before it could be believed.
 

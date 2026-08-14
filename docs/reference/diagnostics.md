@@ -56,6 +56,11 @@ ids and exits 0.
 `plan epic --write` is the one thing this program writes outside a project, and what it writes is
 never read back. A missing, stale, or corrupt cache changes no verb's answer and fails no check.
 
+The journal's checks are in [Transition journal](./transition-journal.md), which names the class each
+belongs to. Two of them are warnings rather than failures: an out-of-order pair, which a person
+repairs by reading two adjacent lines, and a last event disagreeing with the entry's lane, which a
+record written before the journal existed cannot help.
+
 `plan init` is the other verb that writes, and it writes only paths it creates.
 
 | Condition                                                           | Exit |
