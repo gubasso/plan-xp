@@ -10,11 +10,35 @@
 # for when an end state should be retired, and pretending otherwise would put a
 # judgment in a view.
 
-plan::cmd::epics() { # epics [<plan-dir>]
-  [ "$#" -le 1 ] || plan::helpers::die -c 2 "epics takes at most one plan directory"
-  plan::core::resolve_zone "${1:-}"
+plan::cmd::epics() { # epics [--json] [<plan-dir>]
+  local json=0
+  local -a rest=()
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json)
+        json=1
+        shift
+        ;;
+      --help)
+        plan::cmd::epics::usage
+        return 0
+        ;;
+      --*) plan::helpers::die -c 2 "epics: unknown option $1" ;;
+      *)
+        rest+=("$1")
+        shift
+        ;;
+    esac
+  done
+  [ "${#rest[@]}" -le 1 ] || plan::helpers::die -c 2 "epics takes at most one plan directory"
+  plan::core::resolve_zone "${rest[0]:-}"
 
   plan::record::scan "$PLAN_ZONE_DIR/lanes" plan::epics::note
+
+  if [ "$json" -eq 1 ]; then
+    plan::epics::json
+    return 0
+  fi
 
   # Two passes: the widest label decides the column, so the bars start together
   # and a reader compares them by eye rather than by reading each number. One
@@ -47,4 +71,34 @@ plan::cmd::epics() { # epics [<plan-dir>]
 
 plan::epics::note() { # note <location> <message>
   plan::helpers::warn "$1: $2"
+}
+
+plan::cmd::epics::usage() {
+  printf 'usage: plan epics [--json] [PLAN_DIR]\n\n'
+  printf '  (no flag)  one row per epic: points closed over total, and what is open\n'
+  printf '  --json     the same rollup as a parseable object\n\n'
+  printf 'See also: plan epic <id>, which resolves one epic into its execution\n'
+  printf 'plan and names its members. This verb answers about all; that one\n'
+  printf 'answers about one.\n'
+}
+
+# The same arithmetic the single-epic plan reads, so a composing view takes the
+# number from here rather than recomputing it. An agreement case fails the moment
+# the two diverge, which is the whole reason it exists.
+plan::epics::json() {
+  local id slug stats closed total open first=1
+  printf '{\n  "epics": [\n'
+  while read -r id; do
+    [ -n "$id" ] || continue
+    slug="$(plan::record::epic_slug "$PLAN_ZONE_DIR" "$id")"
+    stats="$(plan::record::epic_members "$id" | plan::record::epic_points)"
+    read -r closed total open <<<"$stats"
+    [ "$first" -eq 1 ] || printf ',\n'
+    printf '    {"id": "%s", "slug": "%s", "closed_points": %s, "total_points": %s, "open": %s, "closed_out": %s}' \
+      "$id" "$(plan::render::json_escape "$slug")" "$closed" "$total" "$open" \
+      "$([ "$open" -eq 0 ] && printf true || printf false)"
+    first=0
+  done < <(plan::record::epic_ids "$PLAN_ZONE_DIR")
+  [ "$first" -eq 1 ] || printf '\n'
+  printf '  ]\n}\n'
 }

@@ -165,3 +165,18 @@ plan::render::join() { # join <file>...
   fi
   printf '%s\n' "${sections[@]}"
 }
+
+# JSON string escaping, by hand, because a consumer of a payload cannot be asked
+# to install a tool to receive one. The set is JSON's own: the two structural
+# characters and the control characters a record can actually carry. More than
+# one verb emits a machine format, so this lives here rather than inside
+# whichever one needed it first.
+plan::render::json_escape() { # json_escape <string>
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  printf '%s' "$s"
+}

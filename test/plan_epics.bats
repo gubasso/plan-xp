@@ -138,3 +138,82 @@ epics() { # epics <zone>
   assert_output --partial '3/8'
   assert_output --partial '1 open'
 }
+
+# --- the machine format ---
+
+@test "plan_epics_json::agrees_with_the_single_epic: both verbs report one number" {
+  local zone rollup single
+  zone="$(epic_zone 001 closed=010:3:done closed=011:5:cut todo=012:2)"
+
+  rollup="$("$PLAN" epics --json "$zone" \
+    | python3 -c 'import json,sys; e=json.load(sys.stdin)["epics"][0]; print(e["closed_points"], e["total_points"], e["open"])')"
+  single="$("$PLAN" epic 001 --json "$zone" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["closed_points"], d["total_points"], d["open"])')"
+
+  # One implementation of the arithmetic. This case fails the moment the two
+  # diverge, which is the whole reason it exists.
+  assert_equal "$rollup" "$single"
+  assert_equal "$rollup" '3 10 1'
+}
+
+@test "plan_epics_json::validates: the payload parses and carries the stated fields" {
+  local zone
+  zone="$(epic_zone 001 closed=010:3:done todo=011:2)"
+
+  run bash -c "'$PLAN' epics --json '$zone' | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+e = d[\"epics\"][0]
+assert set(e) == {\"id\", \"slug\", \"closed_points\", \"total_points\", \"open\", \"closed_out\"}, e
+print(e[\"id\"], e[\"closed_points\"], e[\"total_points\"], e[\"open\"], e[\"closed_out\"])'"
+  assert_success
+  assert_output '001 3 5 1 False'
+}
+
+@test "plan_epics_json::closed_out_is_derived_and_is_not_done" {
+  local zone
+  zone="$(epic_zone 001 closed=010:3:done closed=011:2:cut)"
+
+  run bash -c "'$PLAN' epics --json '$zone' | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"epics\"][0][\"closed_out\"])'"
+  assert_success
+  # Every member has closed, so nothing is open — and the epic still delivered
+  # only 3 of 5. Closed out is not done, which is why the field says the first.
+  assert_output 'True'
+}
+
+@test "plan_epics_json::empty_epic: an epic no entry has joined appears at zero" {
+  local zone
+  zone="$(epic_zone 001)"
+
+  run bash -c "'$PLAN' epics --json '$zone' | python3 -c 'import json,sys; e=json.load(sys.stdin)[\"epics\"]; print(len(e), e[0][\"total_points\"])'"
+  assert_success
+  assert_output '1 0'
+}
+
+@test "plan_epics_json::no_epics_is_zero: an empty epics directory emits an empty collection" {
+  local zone
+  zone="$(epic_zone none)"
+  rmdir "$zone/epics"
+
+  run bash -c "'$PLAN' epics --json '$zone' | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"epics\"])'"
+  assert_success
+  assert_output '[]'
+}
+
+@test "plan_epics_json::no_dependency: emission succeeds with the optional tools absent" {
+  local zone
+  zone="$(epic_zone 001 closed=010:3:done todo=011:2)"
+
+  run env PATH="$(path_without jq)" "$PLAN" epics --json "$zone"
+  assert_success
+  assert_output --partial '"epics"'
+  run env PATH="$(path_without gum)" "$PLAN" epics --json "$zone"
+  assert_success
+  assert_output --partial '"epics"'
+}
+
+@test "plan_epics::help_names_the_other_verb" {
+  run "$PLAN" epics --help
+  assert_success
+  assert_output --partial 'plan epic <id>'
+}

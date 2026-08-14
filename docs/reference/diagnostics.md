@@ -10,6 +10,7 @@ classes of thing they can say. Why the classes are split this way is
 plan validate [<plan-dir>]     # the checks and the schema half; writes nothing
 plan next [<plan-dir>]         # what to start, in one line; writes nothing
 plan epics [<plan-dir>]        # every end state and what remains; writes nothing
+plan epics --json              # the same rollup, as a parseable object
 plan epic <id> [<plan-dir>]    # one end state as an execution plan; writes nothing
 plan epic <id> --json          # the same answer, against the shipped schema
 plan epic <id> --write         # that payload to the user cache; prints the path

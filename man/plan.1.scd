@@ -12,7 +12,7 @@ plan - work with a project's plan zone
 *plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
 	[--markdownlint] [--print-hooks] [--dry-run]++
 *plan epic* [--json] [--write] [<epic-id>] [<plan-dir>]++
-*plan epics* [<plan-dir>]++
+*plan epics* [--json] [<plan-dir>]++
 *plan fix* [--slots] [<plan-dir>]
 
 # DESCRIPTION
@@ -119,6 +119,10 @@ record to judge.
 	runs — the document holds no member list. An epic no entry has joined
 	renders at zero rather than being omitted, and an empty _epics/_ exits 0
 	with no output. It reports no epic as stale.
+
+	*--json* emits the same rollup as an object, each entry carrying the id,
+	the slug, the two point counts, what is open, and whether the epic is
+	closed out — derived, and not the same claim as done.
 
 *version*
 	Print the version string on stdout and nothing else.

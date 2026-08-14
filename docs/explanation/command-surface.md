@@ -110,6 +110,11 @@ total, and the count still open. Membership is searched from the entries, which 
 it runs, and completion is derived on every read. It reports no verdict on whether an epic should be
 retired, because no threshold a tool picks would be one anybody agreed to.
 
+`epics --json` emits the same rollup as an object, so a composing view reads the number rather than
+recomputing it. Both epic payloads take their arithmetic from one implementation in the record
+library, and a case asserts the two agree — a second copy would drift the first time an outcome rule
+changed.
+
 `epic` resolves one end state into its execution plan: what serves it, what those entries wait on,
 what is startable now, and where each story document is. It answers about one epic and `epics`
 answers about all, which is why they coexist a letter apart —

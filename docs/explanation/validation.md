@@ -24,7 +24,9 @@ A third schema faces the other way.
 emits rather than what a project writes: nothing validates a record against it, and a consumer
 validates a payload against it. Shipping it is what makes the format specified rather than described,
 which is the obligation [ADR-0027](../decisions/ADR-0027-a-machine-format-is-a-flag-on-the-verbs-that-have-structure.md)
-puts on any verb that offers one.
+puts on any verb that offers one. `plan epics --json` shares that verb's arithmetic rather than its
+schema: the two payloads answer different questions and take their numbers from one implementation,
+which a case asserts directly.
 
 The split is not an implementation detail. It is what lets a project wire schema validation into an
 editor and get instant feedback on the file being typed, while the expensive whole-record check runs

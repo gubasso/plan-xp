@@ -97,7 +97,7 @@ plan::epic::list() { # list <json>
     slug="$(plan::record::epic_slug "$PLAN_ZONE_DIR" "$id")"
     if [ "${1:-0}" -eq 1 ]; then
       [ "$first" -eq 1 ] || printf ', '
-      printf '{"id": "%s", "slug": "%s"}' "$id" "$(plan::epic::escape "$slug")"
+      printf '{"id": "%s", "slug": "%s"}' "$id" "$(plan::render::json_escape "$slug")"
       first=0
     else
       printf '%s  %s\n' "$id" "$slug"
@@ -212,31 +212,17 @@ plan::epic::group() { # group <epic id> <heading> <id...>
   done
 }
 
-# Escaping by hand, because a consumer of a plan cannot be asked to install a
-# tool to receive one. The set is JSON's own: the two structural characters, the
-# control range, and nothing else — a slug and an id are already constrained by
-# the schema the record enforces, and a path is a path.
-plan::epic::escape() { # escape <string>
-  local s="$1"
-  s="${s//\\/\\\\}"
-  s="${s//\"/\\\"}"
-  s="${s//$'\t'/\\t}"
-  s="${s//$'\n'/\\n}"
-  s="${s//$'\r'/\\r}"
-  printf '%s' "$s"
-}
-
 plan::epic::json_entry() { # json_entry <epic id> <entry id> <indent>
   local epic="$1" id="$2" pad="$3" story need first=1
   story="$(plan::record::story_path "$PLAN_ZONE_DIR" "$id")"
 
   printf '%s{\n' "$pad"
   printf '%s  "id": "%s",\n' "$pad" "$id"
-  printf '%s  "slug": "%s",\n' "$pad" "$(plan::epic::escape "${SLUG_OF[$id]:-}")"
+  printf '%s  "slug": "%s",\n' "$pad" "$(plan::render::json_escape "${SLUG_OF[$id]:-}")"
   printf '%s  "type": "%s",\n' "$pad" "${TYPE_OF[$id]:-story}"
   printf '%s  "points": %s,\n' "$pad" "${POINTS_OF[$id]:-0}"
   printf '%s  "lane": "%s",\n' "$pad" "${LANE_OF[$id]}"
-  printf '%s  "path": "%s",\n' "$pad" "$(plan::epic::escape "${story#"$PLAN_PROJECT_ROOT/"}")"
+  printf '%s  "path": "%s",\n' "$pad" "$(plan::render::json_escape "${story#"$PLAN_PROJECT_ROOT/"}")"
 
   printf '%s  "needs": [' "$pad"
   for need in ${NEEDS_OF[$id]:-}; do
@@ -279,7 +265,7 @@ plan::epic::json() { # json <epic id>
   local id="$1"
   printf '{\n'
   printf '  "id": "%s",\n' "$id"
-  printf '  "slug": "%s",\n' "$(plan::epic::escape "$PLAN_EPIC_SLUG")"
+  printf '  "slug": "%s",\n' "$(plan::render::json_escape "$PLAN_EPIC_SLUG")"
   printf '  "closed_points": %s,\n' "$PLAN_EPIC_CLOSED"
   printf '  "total_points": %s,\n' "$PLAN_EPIC_TOTAL"
   printf '  "open": %s,\n' "$PLAN_EPIC_OPEN"
