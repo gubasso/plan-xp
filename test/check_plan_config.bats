@@ -22,7 +22,7 @@ setup() {
   # project would do; leaving them stale is a different test, below.
   sed -i 's#`docs/#`_docs/#' "$project/_docs/plan"/stories/*.md "$project/_docs/plan"/epics/*.md
 
-  run "$CHECK" "$project/_docs/plan"
+  run check "$project/_docs/plan"
   assert_success
   # A resolver that hardcoded 'docs' anywhere would fail here rather than pass.
   assert_file_exist "$project/_docs/reference/session-storage.md"
@@ -35,7 +35,7 @@ setup() {
   mv "$project/docs/plan" "$project/docs/work/plan"
   write_config "$project" docs/work/plan
 
-  run "$CHECK" "$project/docs/work/plan"
+  run check "$project/docs/work/plan"
   assert_success
 }
 
@@ -44,7 +44,7 @@ setup() {
   project="$(project_of "$zone")"
   rm "$project/.plan-xp.yml"
 
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial '.plan-xp.yml'
   assert_output --partial 'required file is absent'
@@ -55,7 +55,7 @@ setup() {
   project="$(project_of "$zone")"
   printf 'plan_dir: docs/plan\niteration:\n  start: "2026-07-06"\n' > "$project/.plan-xp.yml"
 
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'iteration.length_days is absent'
 }
@@ -65,7 +65,7 @@ setup() {
   project="$(project_of "$zone")"
   printf '# nothing declared\n' > "$project/.plan-xp.yml"
 
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'plan_dir is absent'
   assert_output --partial 'iteration.start is absent'
@@ -77,7 +77,7 @@ setup() {
   project="$(project_of "$zone")"
   write_config "$project" docs/elsewhere
 
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial "plan_dir 'docs/elsewhere'"
   assert_output --partial "$zone"
@@ -90,13 +90,13 @@ setup() {
 
   # Invoked from inside the project with the declared path, the root is the
   # current directory. This is the ordinary way a hook calls it.
-  run "$CHECK" docs/plan
+  run check docs/plan
   assert_success
 }
 
 @test "config: a trailing slash on the argument is not a different zone" {
   zone="$(copy_fixture trailing)"
-  run "$CHECK" "$zone/"
+  run check "$zone/"
   assert_success
 }
 
@@ -106,7 +106,7 @@ setup() {
   # A key the linter does not read must not become an unknown-field failure: the
   # config reader takes the fields it needs and ignores everything else.
   printf 'unrelated_key: value\n' >> "$project/.plan-xp.yml"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 }
 
@@ -117,7 +117,7 @@ setup() {
   write_config "$project" _docs/plan
   # The Amends paths still name docs/, which no longer exists.
 
-  run "$CHECK" "$project/_docs/plan"
+  run check "$project/_docs/plan"
   assert_failure
   assert_output --partial 'Amends path does not exist: docs/reference/session-storage.md'
 }

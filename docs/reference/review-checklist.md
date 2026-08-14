@@ -39,7 +39,7 @@ Owners: [The plan record](../explanation/plan-record.md) and
 - [ ] Work in `doing` or `review` has no open need and no blocking question.
 - [ ] `todo` keeps eligible entries first, and backlog and todo respect dependency order.
 - [ ] Closing a story records its outcome and close date, appends it to the bottom of `closed.yml`,
-      then runs `check-plan --rank-fix` before read-only validation.
+      then runs `plan fix` before read-only validation.
 - [ ] A `reshaped` entry's successor carries the epic the work actually serves. No gate.
 - [ ] A closed story that amends a document leaves its acceptance assertion there in the present
       tense. No gate on this content transfer.
@@ -71,4 +71,4 @@ Owner: [Host integration](../explanation/host-integration.md).
 
 - [ ] Relative links and markdown checks pass.
 - [ ] Both schemas, every lane file, every config, and the linter pass.
-- [ ] The record passes `check-plan` with no warning it was not meant to carry.
+- [ ] The record passes `plan validate` with no warning it was not meant to carry.

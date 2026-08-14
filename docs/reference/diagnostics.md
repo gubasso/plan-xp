@@ -9,13 +9,13 @@ classes of thing they can say. Why the classes are split this way is
 ```bash
 plan validate [<plan-dir>]           # the linter's verdict and the schema half; writes nothing
 plan next [<plan-dir>]               # what to start, in one line; writes nothing
-check-plan <plan-dir>                # validate; writes nothing
-check-plan --rank-slots <plan-dir>   # report legal candidates per position; writes nothing
-check-plan --rank-fix <plan-dir>     # the one mode that writes
-check-plan --help                    # usage
+plan validate <plan-dir>                # validate; writes nothing
+plan fix --slots <plan-dir>   # report legal candidates per position; writes nothing
+plan fix <plan-dir>     # the one mode that writes
+plan fix --help                    # usage
 ```
 
-`plan validate` runs the `check-plan` shipped beside it, so the gate a hook calls and the gate a
+`plan validate` and `plan fix` run one implementation of the checks, so the gate a hook calls and the gate a
 person calls are one implementation. It adds the schema checks when `check-jsonschema` is on PATH,
 and reports which of the two happened:
 
@@ -26,18 +26,18 @@ schemas: skipped — check-jsonschema not on PATH
 ```
 
 A skipped check is always named. A green report covering a check nobody ran is worse than a red one.
-With no `check-plan` beside the command there is nothing left to validate at all, and that is a
+With no linter beside the command there is nothing left to validate at all, and that is a
 failure rather than a skip.
 
 | Condition                                                     | Exit |
 | ------------------------------------------------------------- | ---- |
 | the record satisfies the linter, and the schemas when present | `0`  |
 | either half rejects the record                                | `1`  |
-| no `check-plan` beside the command                            | `1`  |
+| no linter beside the command                                  | `1`  |
 | the walk finds no `.plan-xp.yml`                              | `2`  |
 | more than one plan directory is named                         | `2`  |
 
-The plan directory is optional on a verb of `plan` and required by `check-plan`. Neither has a
+The plan directory is optional on every verb. Neither it nor anything else has a
 default, for the reason in [Config](./config.md); what a verb has instead is the walk described in
 [Command surface](../explanation/command-surface.md).
 
@@ -56,7 +56,7 @@ default, for the reason in [Config](./config.md); what a verb has instead is the
 | a `--plan-dir` that is absolute or carries `.` or `..`              | `2`  |
 | an unknown flag                                                     | `2`  |
 
-Its self-check runs the `check-plan` shipped beside it. When that program is absent the check is
+Its self-check runs the checks shipped beside it. When they are absent the check is
 reported as skipped, naming the degradation, rather than passing silently. `init` never walks: its
 root is `--root` or the working directory, so it cannot scaffold into a parent project by surprise.
 
@@ -131,7 +131,7 @@ then validates.
 
 ## Runtime
 
-`check-plan` needs bash, coreutils, grep, sed, and awk. It shells out to nothing else — no `yq`, no
+The checks need bash, coreutils, grep, sed, and awk. They shell out to nothing else — no `yq`, no
 `jq`, no Python — which is why the canonical YAML subset is narrow.
 
 An optional dependency may be declared by a view, under the rule in

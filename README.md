@@ -50,13 +50,13 @@ Neither takes a path here, and neither needs one: the zone is found by walking u
 to `.plan-xp.yml`, so a verb runs from anywhere inside a project, and naming a
 directory reaches another project's zone.
 
-The rank repair ships as `check-plan`, a dependency-free cross-file linter that
-needs only bash, coreutils, grep, sed, and awk. It is also what `plan validate`
-runs:
+The rank repair is a verb too. Underneath both it and `plan validate` is one
+dependency-free cross-file linter needing bash, coreutils, grep, sed, and awk, so
+the gate a hook calls and the gate a person calls are one implementation:
 
 ```bash
-check-plan --rank-slots docs/plan  # report the legal candidates per position
-check-plan --rank-fix docs/plan    # the one mode that writes
+plan fix --slots docs/plan  # report the legal candidates per position
+plan fix docs/plan    # the one mode that writes
 ```
 
 ## Documentation

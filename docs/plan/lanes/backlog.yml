@@ -17,8 +17,8 @@ stories:
     slug: plan-flow
     type: story
     points: 3
-    summary: "Reports how work actually moved through the lanes over time, derived from repository history rather than from stored state, so cycle time is a measurement of the record rather than a second thing to keep updated."
-    needs: ["004"]
+    summary: "Reports how work actually moved through the lanes over time, folded from the transition journal rather than from commit metadata, so age, dwell, and rework read the same in a shallow clone as in a full one."
+    needs: ["004", "024"]
     epic: "001"
 
   - id: "010"

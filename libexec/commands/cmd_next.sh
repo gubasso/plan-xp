@@ -18,6 +18,9 @@ plan::cmd::next() { # next [<plan-dir>]
   plan::core::resolve_zone "${1:-}"
 
   plan::record::scan "$PLAN_ZONE_DIR/lanes" plan::next::note
+  # Without this, a question blocking the head would be invisible here and
+  # visible to the gate, and the two would disagree about the same record.
+  plan::record::scan_questions "$PLAN_ZONE_DIR/open-questions.md"
 
   local lane
   local -a ids=()
@@ -43,10 +46,15 @@ plan::next::note() { # note <location> <message>
 # The story path is relative to the project root, so the line reads the same from
 # anywhere inside the project and names a path the reader can open from its top.
 plan::next::line() { # line <id>
-  local id="$1" slug story title
-  slug="${SLUG_OF[$id]:-}"
-  story="$PLAN_ZONE_DIR/stories/$id-$slug.md"
-  title="$(plan::record::title_of "$story" "$slug")"
+  local id="$1" story title
+  story="$(plan::record::story_path "$PLAN_ZONE_DIR" "$id")"
+  title="$(plan::record::title_of "$story" "${SLUG_OF[$id]:-}")"
   printf '%s  %s  %spt  %s\n' \
     "$id" "$title" "${POINTS_OF[$id]:-0}" "${story#"$PLAN_PROJECT_ROOT/"}"
+
+  # The head of a work lane is eligible by construction under R1, so a blocked
+  # one means the record and the ranking disagree. The line is printed either
+  # way; a view that withheld an answer would be a second gate.
+  [ -z "${BLOCKED_OF[$id]:-}" ] \
+    || plan::helpers::warn "$id is blocked by an open question"
 }

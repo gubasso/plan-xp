@@ -5,15 +5,22 @@ _common_setup() {
   load_libraries
 
   PROJECT_DIR="$(cd -P "$BATS_TEST_DIRNAME/.." && pwd)"
-  CHECK="$PROJECT_DIR/bin/check-plan"
   PLAN="$PROJECT_DIR/bin/plan"
+  LINT="$PROJECT_DIR/libexec/plan-lint"
   FIXTURE="$PROJECT_DIR/share/example"
-  export PROJECT_DIR CHECK PLAN FIXTURE
+  export PROJECT_DIR PLAN LINT FIXTURE
 
   # pre-commit and git-driven runners export repo-local variables that make an
   # inner git call operate on the outer repository. A test that copies a fixture
   # and runs a tool inside it must not inherit them.
   sanitise_git_env
+}
+
+# The checks, reached the way the verbs reach them. They live under libexec/ and
+# off PATH, and the record library they read is bound by the caller — so a case
+# that drove them any other way would be exercising a resolution nothing ships.
+check() { # check [--rank-fix|--rank-slots] <zone>
+  PLAN_XP_LIB_DIR="$PROJECT_DIR/lib" "$LINT" "$@"
 }
 
 load_libraries() {

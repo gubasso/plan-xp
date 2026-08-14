@@ -57,9 +57,9 @@
 # falsifiable, so a close ceremony runs the repair explicitly, before validating.
 - repo: local
   hooks:
-    - id: check-plan
+    - id: plan-validate
       name: plan zone is coherent
-      entry: check-plan <PLAN_ZONE>
+      entry: plan validate <PLAN_ZONE>
       language: system
       pass_filenames: false
       files: '^<PLAN_ZONE>/'

@@ -22,14 +22,14 @@ plan::cmd::validate() { # validate [<plan-dir>]
   printf '%s\n' "$schemas"
 }
 
-# The linter ships beside this program and is resolved as a sibling, so it is
-# found in a checkout and in an installation alike. Its absence is not a skipped
+# The checks ship under libexec/ rather than on PATH, so the program presents one
+# command and the rules still live in one file. Their absence is not a skipped
 # extra: with no linter there is nothing left to validate, and saying ok would
 # report a check nobody ran.
 plan::validate::linter() {
-  local checker="$PLAN_XP_BIN_DIR/check-plan"
+  local checker="$PLAN_XP_LIBEXEC_ROOT/plan-lint"
   [ -x "$checker" ] || plan::helpers::die \
-    "no check-plan beside $PLAN_XP_BIN_DIR; the record was not validated"
+    "no plan-lint beside $PLAN_XP_LIBEXEC_ROOT; the record was not validated"
   "$checker" "$PLAN_ZONE_DIR"
 }
 

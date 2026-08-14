@@ -41,6 +41,8 @@ stay and the mark goes.
 - `docs/explanation/terminal-rendering.md` — eighth-cell precision, and why a rounded bar is a lie.
 - `docs/reference/config.md` — every key is required and none has a default, which is why an absent
   threshold removes the mark rather than inventing one.
+- `docs/decisions/ADR-0022-a-lane-transition-is-a-recorded-event.md` — the journal 013 folds, which
+  is why an age this chart draws is the same in a shallow clone as in a full one.
 
 ## Amends
 

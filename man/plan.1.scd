@@ -11,7 +11,7 @@ plan - work with a project's plan zone
 *plan validate* [<plan-dir>]++
 *plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
 	[--markdownlint] [--print-hooks] [--dry-run]++
-*check-plan* [--rank-fix|--rank-slots] <plan-dir>
+*plan fix* [--slots] [<plan-dir>]
 
 # DESCRIPTION
 
@@ -45,7 +45,7 @@ record to judge.
 	destination is checked before the first byte, and a second run over a
 	complete zone writes nothing and exits 0. It never creates _epics/_, never
 	writes a first story, and never writes to a file it did not create. The
-	emitted zone is validated by the *check-plan* shipped beside it; when that
+	emitted zone is validated by the checks shipped beside it; when those
 	program is absent the check is reported as skipped rather than passing
 	silently.
 
@@ -85,8 +85,8 @@ record to judge.
 	entry would hide a record that violates the rule.
 
 *validate*
-	Report whether the record is coherent. Runs the *check-plan* shipped
-	beside this command, and adds the schema checks when *check-jsonschema*
+	Report whether the record is coherent. Runs the cross-file checks
+	shipped beside this command, and adds the schema checks when *check-jsonschema*
 	is on PATH. On success it prints a census of the record and a line
 	naming whether the schema half ran; when the checker is absent that line
 	says so rather than passing silently. Exits 1 when either half rejects
@@ -95,26 +95,26 @@ record to judge.
 *version*
 	Print the version string on stdout and nothing else.
 
-# THE CHECK-PLAN PROGRAM
+# THE CROSS-FILE CHECKS
 
-The rank repair ships as a separate program, *check-plan*, until it becomes a
-verb of *plan*. That program is also what *plan validate* runs, so the gate a
-hook calls and the gate a person calls are one implementation. It validates
-every fact that spans more than one file:
+*plan validate* and *plan fix* run one implementation of the checks, so the gate
+a hook calls and the gate a person calls cannot disagree. It ships under
+_libexec_ and is on no PATH. It validates every fact that spans more than one
+file:
 ids unique across stories and epics, filename agreement in both directions, epic
 document existence, dependency existence and cycles, work-lane gates, terminal
 fields, open-question edges, outbound reference paths, type-conditional example
 fences, and the two legal ranking rules.
 
-*check-plan* <plan-dir>
+*plan validate* [<plan-dir>]
 	Validate without writing. Exits 0 when the record is coherent, 1 when a
 	check does not hold, and 2 when the invocation is wrong.
 
-*check-plan --rank-slots* <plan-dir>
+*plan fix --slots* <plan-dir>
 	Report the legal candidates for each position in _backlog.yml_ and
 	_todo.yml_ without writing.
 
-*check-plan --rank-fix* <plan-dir>
+*plan fix* <plan-dir>
 	The only write mode. Performs a stable eligibility partition and stable
 	topological repair in _backlog.yml_ and _todo.yml_, and a stable sort by
 	close date in _closed.yml_. It moves original line blocks without

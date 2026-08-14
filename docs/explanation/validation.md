@@ -15,7 +15,7 @@ depends only on which file it is in.
 [`plan-config.schema.json`](../../share/schema/plan-config.schema.json) does the same for
 `.plan-xp.yml`, whose presence and required fields the linter owns and whose types it does not.
 
-[`check-plan`](../../bin/check-plan) validates what no single file can answer: whether an id is
+The cross-file checks at [`libexec/plan-lint`](../../libexec/plan-lint) validate what no single file can answer: whether an id is
 unique across five files, whether a story file exists for an entry, whether a dependency graph has a
 cycle, whether an order is legal.
 

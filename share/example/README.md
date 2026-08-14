@@ -11,5 +11,5 @@ only that a named path resolves. Which shape a project uses is the project's own
 choice.
 
 ```bash
-check-plan docs/plan
+plan validate docs/plan
 ```

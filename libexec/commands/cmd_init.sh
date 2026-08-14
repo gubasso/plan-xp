@@ -292,19 +292,18 @@ plan::init::copy() { # copy <source> <destination> <reported path>
 }
 
 # The gate commands, named by what this build ships rather than by what the
-# documentation says. `check-plan` is a sibling program today and its capabilities
-# become verbs later; the placeholder is what keeps an already-shipped document
-# from having to be edited when they do.
+# documentation says. The placeholder is what keeps an already-emitted document
+# from having to be edited when a capability changes the name it is reached by.
+#
+# A verb this build does not carry is not written into somebody else's repository
+# as though it did: the emitted line says so, and the reader gets a name they can
+# check rather than one that fails when they run it.
 plan::init::gate() { # gate <validate|fix>
   local zone="$PLAN_INIT_PLAN_DIR"
-  if plan::loader::has validate && [ "$1" = validate ]; then
-    printf 'plan validate %s\n' "$zone"
-  elif plan::loader::has fix && [ "$1" = fix ]; then
-    printf 'plan fix %s\n' "$zone"
-  elif [ "$1" = validate ]; then
-    printf 'check-plan %s\n' "$zone"
+  if plan::loader::has "$1"; then
+    printf 'plan %s %s\n' "$1" "$zone"
   else
-    printf 'check-plan --rank-fix %s\n' "$zone"
+    printf '(no %s verb in this build)\n' "$1"
   fi
 }
 
@@ -383,12 +382,13 @@ plan::init::hook_fragment() {
   sed -e '/^# >>>/d' -e "s#<PLAN_ZONE>#$PLAN_INIT_PLAN_DIR#g" "$fragment"
 }
 
-# The zone is validated by the linter that ships beside this command, resolved as
-# a sibling so it is right in a checkout and in an installation alike. `validate`
-# is not used: it does not exist in this build, and waiting for it would put the
-# scaffold behind the whole verb frame.
+# The zone this command wrote is validated rather than trusted, by the checks
+# that ship beside it. They are reached directly rather than through `validate`,
+# because that verb also runs the schema half and reports a census, and a
+# scaffold that failed on an absent schema runner would refuse a zone that is
+# correct.
 plan::init::self_check() {
-  local checker="$PLAN_XP_BIN_DIR/check-plan"
+  local checker="$PLAN_XP_LIBEXEC_ROOT/plan-lint"
 
   if [ "$PLAN_INIT_DRY_RUN" -eq 1 ]; then
     printf 'self-check: skipped (--dry-run wrote nothing to check)\n' >&2
@@ -396,8 +396,8 @@ plan::init::self_check() {
   fi
 
   if [ ! -x "$checker" ]; then
-    printf 'self-check: skipped (no check-plan beside %s; the zone was written but not validated)\n' \
-      "$PLAN_XP_BIN_DIR" >&2
+    printf 'self-check: skipped (no plan-lint beside %s; the zone was written but not validated)\n' \
+      "$PLAN_XP_LIBEXEC_ROOT" >&2
     return 0
   fi
 

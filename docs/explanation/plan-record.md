@@ -71,6 +71,11 @@ Blocked is not a lane and not a stored field. Dependency blocking is `needs` on 
 blocking is a `Blocks:` line in `open-questions.md`. A board renders both as a badge; nothing writes
 one down.
 
+Both edges are read by the record library rather than by whichever program happens to open the
+questions file, so every reader answers the same way. That is not a tidiness claim: while only the
+gate parsed the second edge, a view could name a blocked entry as the work to start and no test
+disagreed with it.
+
 A question cannot block work already in `doing` or `review` — if the work started, the question did
 not block it — and it leaves when every target has closed. A question that blocks nothing belongs in
 a drafts workspace, and the linter says so rather than letting it sit invisible.

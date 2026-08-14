@@ -50,7 +50,7 @@ USAGE
 
   # Every destination in a shared directory is checked, not just the command.
   # Guarding one path while writing four is an ownership claim the installer
-  # cannot keep: a prefix holding a foreign check-plan, completion, or man page
+  # cannot keep: a prefix holding a foreign plan, completion, or man page
   # but no `plan` would pass a single-path guard and be overwritten anyway.
   if [ "$force" -eq 0 ] && [ ! -f "$MANIFEST" ]; then
     local target

@@ -19,7 +19,9 @@ lib/helpers.sh                  diagnostics, exit codes, temp state
 lib/loader.sh                   source-on-dispatch, one file per verb
 lib/core.sh                     global flags, dispatch, and where the zone is
 lib/record.sh                   the one reader of a record: config, root walk, lane scan
+lib/render.sh                   the renderers every panel draws through
 libexec/commands/cmd_<verb>.sh  one public function, plan::cmd::<verb>
+libexec/plan-lint               the cross-file checks, internal and on no PATH
 ```
 
 The entry point holds no business logic. It resolves its own path through symlinks, decides between
@@ -29,8 +31,20 @@ That is all it will ever do, so it does not grow when the program does.
 `record.sh` is the reason a verb and the linter cannot disagree about what a lane file says. Both
 read the record through it, and its scan reports through a sink the caller supplies: a gate reads a
 malformed entry as a failure, a view reads the same entry as a note and prints the answer it already
-had. `check-plan` binds the same library, which is why it carries a copy of the entry point's layout
-resolution — the bind is the one step that cannot itself be shared.
+had. The checks under `libexec/` read through the same library, bound for them by the frame rather
+than resolved a second time.
+
+What the library owns is every fact derived from a record, not only what one file states. Both edge
+kinds — `needs` on an entry and a `Blocks:` line in the open questions — are parsed there, so
+eligibility means the same thing to a verb and to the gate. So are the story path an entry implies,
+the position the record puts an entry in, the topological order the edges impose, and the set
+startable right now. A consumer that computed any of them itself would be a second opinion about one
+record, and the sink is what keeps the split honest: the parse is the library's and the judgment of
+what a defect means stays with the caller.
+
+`render.sh` is the same argument for output. Every panel draws through it, so a bar means one thing
+in four places and a width bug is fixed once. Its renderers take numbers rather than a record, which
+is what keeps them testable alone and what stops a panel from acquiring a private glyph constant.
 
 Verb files are sourced only when their verb runs. Startup cost stays flat as verbs are added, and a
 syntax error in one verb cannot break the others. The filename encodes the function name, and the
@@ -70,7 +84,7 @@ directory the walk started from — the one fact that explains the result.
 
 ## What this build ships, and what it does not
 
-Five verbs: `help`, `version`, `init`, `next`, and `validate`.
+Six verbs: `help`, `version`, `init`, `next`, `validate`, and `fix`.
 
 `next` answers what to start, in one line of fields on stdout, and there is no flag for a machine
 format because the one format is already parseable. It is a head read: R1 makes the topmost entry of
@@ -81,22 +95,24 @@ defects reach stderr as notes.
 `validate` reports both halves of the split. It runs the linter, adds the schema checks when
 `check-jsonschema` is on PATH, and names which of the two happened rather than reporting a check
 nobody ran as a pass. It is the one verb that wants an exit code and nothing else from the linter,
-which is why it invokes it rather than reimplementing what it does.
+which is why it invokes it rather than reimplementing what it does. `fix` reaches the same file, so
+the rules cannot hold for the gate and not for the repair.
 
 `init` is the one verb that writes into a project plan-xp did not previously touch, and it carries
 the narrowest write rule in the program: a path is written when it does not exist, and is otherwise
 reported and left alone. It supplies no path it was not given — the root is `--root` or the working
-directory, never discovered — and the zone it emits is validated by the `check-plan` shipped beside
-it rather than trusted. The full rule is
+directory, never discovered — and the zone it emits is validated by the checks shipped beside it
+rather than trusted. The full rule is
 [ADR-0020](../decisions/ADR-0020-the-scaffold-writes-only-what-it-creates.md).
 
 `plan help` names the unimplemented verbs under their own heading rather than staying silent about
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a
 broken install rather than as unbuilt work.
 
-The rank repair ships as a second program, `check-plan`, and `bin/` carries both files. That is the
-state until the repair becomes a verb; at that point the reduction to one file happens, and not
-before, because shipping it earlier would leave the documented repair unreachable in between.
+`fix` is the one verb that writes to a record a person maintains, and it changes nothing about what
+the repair does — the four guarantees are the writer's, and the verb is the name they are reached by.
+`fix --slots` reports where an entry may legally sit and writes nothing. No hook invokes either: a
+gate that repaired what it measured could not fail.
 
 ## Exit codes are interface
 
@@ -106,7 +122,7 @@ before, because shipping it earlier would leave the documented repair unreachabl
 2  the invocation itself was wrong
 ```
 
-Both programs use the same three, so a caller can branch on the difference between a failed check
+Every verb uses the same three, so a caller can branch on the difference between a failed check
 and a bad invocation without parsing output. A usage error reporting as a failed check would make a
 script retry something that will never succeed.
 

@@ -66,7 +66,7 @@ setup() {
   shipped_block="$("$PLAN" help |
     awk '/^commands in this build:/ { grab = 1; next } grab && /^$/ { exit } grab { print $1 }')"
   local verb
-  for verb in fix board graph velocity flow epics dashboard doctor; do
+  for verb in board graph velocity flow epics dashboard doctor; do
     refute [ "$(printf '%s\n' "$shipped_block" | grep -Fx "$verb")" = "$verb" ]
   done
 }
@@ -106,26 +106,45 @@ setup() {
   assert_output --partial 'commands in this build:'
 }
 
-@test "cli: check-plan with no argument exits 2 and prints usage" {
-  run "$CHECK"
+@test "cli: the checks with no argument exit 2 and print usage" {
+  run check
   assert_failure 2
-  assert_output --partial 'usage: check-plan'
+  assert_output --partial 'usage: plan-lint'
 }
 
-@test "cli: check-plan rejects an unknown option" {
-  run "$CHECK" --nosuchflag "$FIXTURE/docs/plan"
+@test "cli: the checks reject an unknown option" {
+  run check --nosuchflag "$FIXTURE/docs/plan"
   assert_failure 2
   assert_output --partial 'unknown option'
 }
 
-@test "cli: check-plan --help exits 0" {
-  run "$CHECK" --help
+@test "cli: the checks --help exits 0" {
+  run check --help
   assert_success
-  assert_output --partial 'usage: check-plan'
+  assert_output --partial 'usage: plan-lint'
+}
+
+# The checks are internal, so the one thing a caller may rely on is that they are
+# not on PATH. bin/ holding one file is what ADR-0008 buys and what this asserts.
+# Asked of git rather than of the directory: a stray untracked file is somebody's
+# scratch, and what ADR-0008 claims is that this project ships one command.
+@test "plan_cli::one_command: bin/ carries exactly one file" {
+  run git -C "$PROJECT_DIR" ls-files bin/
+  assert_success
+  assert_output 'bin/plan'
+}
+
+# Run without the library bound, which is what a direct invocation looks like.
+# It fails rather than resolving a layout of its own, because a second layout
+# resolution is a second place the two layouts are described.
+@test "plan_cli::linter_is_not_standalone: the checks refuse to run unbound" {
+  run env -u PLAN_XP_LIB_DIR "$LINT" "$FIXTURE/docs/plan"
+  assert_failure 2
+  assert_output --partial 'run by plan, not directly'
 }
 
 @test "cli: a missing lane directory is reported rather than passing vacuously" {
-  run "$CHECK" "$BATS_TEST_TMPDIR/nowhere"
+  run check "$BATS_TEST_TMPDIR/nowhere"
   assert_failure
   assert_output --partial 'lane directory not found'
 }

@@ -20,11 +20,11 @@ init() { # init <args...>
   "$PLAN" init --root "$HOST" --iteration-start 2026-08-17 "$@"
 }
 
-@test "plan_init::emits_a_valid_zone: a non-interactive run produces a zone check-plan accepts" {
+@test "plan_init::emits_a_valid_zone: a non-interactive run produces a zone the linter accepts" {
   run init --plan-dir docs/plan
   assert_success
 
-  run "$CHECK" "$HOST/docs/plan"
+  run check "$HOST/docs/plan"
   assert_success
 }
 
@@ -78,7 +78,7 @@ init() { # init <args...>
   assert_output --partial 'wrote   docs/plan/lanes/review.yml'
   assert_file_exist "$HOST/docs/plan/lanes/review.yml"
 
-  run "$CHECK" "$HOST/docs/plan"
+  run check "$HOST/docs/plan"
   assert_success
 }
 
@@ -129,12 +129,15 @@ init() { # init <args...>
 
 # A skipped check must not read as a passing one. This is the shape a missing
 # optional tool takes everywhere else in the program.
-@test "plan_init::reports_a_skipped_self_check: a missing sibling check-plan is named" {
+@test "plan_init::reports_a_skipped_self_check: a missing linter is named" {
   local fake="$BATS_TEST_TMPDIR/fakeroot"
   mkdir -p "$fake/bin"
   cp -R "$PROJECT_DIR/lib" "$PROJECT_DIR/libexec" "$PROJECT_DIR/share" "$fake/"
   cp "$PROJECT_DIR/VERSION" "$fake/"
   cp "$PLAN" "$fake/bin/plan"
+  # The verbs stay; the checks go. That is the tree an install would leave if the
+  # linter were missing, and the point is that init still writes the zone.
+  rm -f "$fake/libexec/plan-lint"
 
   run "$fake/bin/plan" init --root "$HOST" --plan-dir docs/plan --iteration-start 2026-08-17
   assert_success

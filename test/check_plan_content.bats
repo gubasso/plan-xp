@@ -7,12 +7,12 @@ setup() {
 }
 
 @test "smoke: the shipped worked example passes" {
-  run "$CHECK" "$FIXTURE/docs/plan"
+  run check "$FIXTURE/docs/plan"
   assert_success
 }
 
 @test "smoke: rank-slots reports without writing" {
-  run "$CHECK" --rank-slots "$FIXTURE/docs/plan"
+  run check --rank-slots "$FIXTURE/docs/plan"
   assert_success
   assert_output --partial 'todo.yml'
 }
@@ -20,7 +20,7 @@ setup() {
 @test "example: a story or spike without an Example fence is rejected" {
   zone="$(copy_fixture example)"
   sed -i "/^\`\`\`console$/d; /^\`\`\`$/d" "$zone/stories/009-release-readiness.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'has no fenced block'
 }
@@ -29,7 +29,7 @@ setup() {
   zone="$(copy_fixture quotedtype)"
   sed -i 's/^    type: story$/    type: "story"/' "$zone/lanes/todo.yml"
   sed -i "/^\`\`\`console$/d; /^\`\`\`$/d" "$zone/stories/009-release-readiness.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'has no fenced block'
 }
@@ -40,7 +40,7 @@ setup() {
   zone="$(copy_fixture amends)"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
     '- `docs/reference/session-storage.md` — the `at-rest` guarantee'
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 }
 
@@ -50,9 +50,9 @@ setup() {
 @test "amendsabs: an absolute Amends path is rejected on its shape alone" {
   zone="$(copy_fixture amendsabs)"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
-    "- \`$CHECK\` — the claim"
-  assert_file_exist "$CHECK"
-  run "$CHECK" "$zone"
+    "- \`$LINT\` — the claim"
+  assert_file_exist "$LINT"
+  run check "$zone"
   assert_failure
   assert_output --partial 'must be project-relative, not absolute'
 }
@@ -68,7 +68,7 @@ setup() {
   assert_file_exist "$outside"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
     '- `../outside.md` — the claim'
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'must stay inside the project'
 }
@@ -82,7 +82,7 @@ setup() {
   printf 'not part of the project\n' > "$outside"
   replace_section "$zone/epics/014-session-hardening.md" '## Amends' \
     '- `docs/../../outside.md` — the claim'
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'must stay inside the project'
 }
@@ -91,7 +91,7 @@ setup() {
   zone="$(copy_fixture amendsmissing)"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
     '- `notes/never-written.md` — the claim'
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'Amends path does not exist'
 }
@@ -104,7 +104,7 @@ setup() {
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
     '- `notes/never-written.md` — new: the claim'
   assert_file_not_exist "$(project_of "$zone")/notes/never-written.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 }
 
@@ -113,8 +113,8 @@ setup() {
 @test "amendsnewabs: the marker does not exempt a path from the shape rules" {
   zone="$(copy_fixture amendsnewabs)"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
-    "- \`$CHECK\` — new: the claim"
-  run "$CHECK" "$zone"
+    "- \`$LINT\` — new: the claim"
+  run check "$zone"
   assert_failure
   assert_output --partial 'must be project-relative, not absolute'
 }
@@ -125,7 +125,7 @@ setup() {
   zone="$(copy_fixture amendsnewlate)"
   replace_section "$zone/stories/002-secure-session-storage.md" '## Amends' \
     '- `notes/never-written.md` — the new: claim'
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'Amends path does not exist'
 }
@@ -133,7 +133,7 @@ setup() {
 @test "duplicate: one id owns one story file" {
   zone="$(copy_fixture duplicate)"
   cp "$zone/stories/002-secure-session-storage.md" "$zone/stories/002-typo.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
@@ -141,7 +141,7 @@ setup() {
   zone="$(copy_fixture question)"
   printf '\n## Q-005 — Unanchored?\n\nRaised: 2026-08-02 with no target.\n' \
     >> "$zone/open-questions.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'has no Blocks: line'
 }
@@ -149,14 +149,14 @@ setup() {
 @test "doinggate: a story in a work lane may not outrun its dependencies" {
   zone="$(copy_fixture doinggate)"
   sed -i 's/needs: \["002"\]/needs: ["006"]/' "$zone/lanes/doing.yml"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
 @test "selfneed: a story that needs itself is rejected" {
   zone="$(copy_fixture selfneed)"
   sed -i 's/needs: \["009"\]/needs: ["013"]/' "$zone/lanes/backlog.yml"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'needs itself'
 }
@@ -166,7 +166,7 @@ setup() {
 @test "cycle: a dependency cycle across two lanes is reported" {
   zone="$(copy_fixture cycle)"
   sed -i 's/needs: \["006"\]/needs: ["013"]/' "$zone/lanes/todo.yml"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'dependency cycle'
 }
@@ -174,21 +174,21 @@ setup() {
 @test "epicmissing: an epic id naming no document is rejected" {
   zone="$(copy_fixture epicmissing)"
   rm "$zone/epics/014-session-hardening.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
 @test "epictypo: a mistyped epic id is a dangling reference, never a second epic" {
   zone="$(copy_fixture epictypo)"
   sed -i 's/epic: "014"/epic: "015"/' "$zone/lanes/backlog.yml"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
 @test "epicunnamed: an epic file without an id prefix cannot be resolved" {
   zone="$(copy_fixture epicunnamed)"
   mv "$zone/epics/014-session-hardening.md" "$zone/epics/session-hardening.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
@@ -196,14 +196,14 @@ setup() {
   zone="$(copy_fixture epiccollision)"
   mv "$zone/epics/014-session-hardening.md" "$zone/epics/009-session-hardening.md"
   sed -i 's/epic: "014"/epic: "009"/' "$zone"/lanes/*.yml
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
 @test "epicdupe: two documents claiming one id make the reference ambiguous" {
   zone="$(copy_fixture epicdupe)"
   cp "$zone/epics/014-session-hardening.md" "$zone/epics/014-other-name.md"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
 }
 
@@ -214,7 +214,7 @@ setup() {
   zone="$(copy_fixture epicamends)"
   replace_section "$zone/epics/014-session-hardening.md" '## Amends' \
     '- `notes/never-written.md` — the storage format'
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'Amends path does not exist'
 }
@@ -222,14 +222,14 @@ setup() {
 @test "epicdraft: an epic no entry carries is a first draft, not an orphan" {
   zone="$(copy_fixture epicdraft)"
   sed -i '/^    epic: "014"$/d' "$zone"/lanes/*.yml
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 }
 
 @test "epicclosed: completion is derived, so a finished epic is never reported" {
   zone="$(copy_fixture epicclosed)"
   sed -i '/^    epic: "014"$/d' "$zone/lanes/backlog.yml"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 }
 
@@ -237,7 +237,7 @@ setup() {
   zone="$(copy_fixture noepics)"
   sed -i '/^    epic: "014"$/d' "$zone"/lanes/*.yml
   rm -r "$zone/epics"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 }
 
@@ -284,14 +284,14 @@ setup() {
   run schema_check "$zone/lanes/doing.yml"
   assert_success
 
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_failure
   assert_output --partial 'not in canonical form'
 }
 
 @test "summary_accepted: the linter reports no unknown-field error for a summary" {
   zone="$(copy_fixture accepted)"
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
   refute_output --partial "unknown field 'summary'"
 }

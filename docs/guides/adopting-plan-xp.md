@@ -1,6 +1,6 @@
 # Adopting plan-xp
 
-Put a working, gated plan zone in your project. Finish this and `check-plan` passes on a record you
+Put a working, gated plan zone in your project. Finish this and `plan validate` passes on a record you
 can start using.
 
 The one prerequisite: your project has a documentation directory. Any name, any depth.

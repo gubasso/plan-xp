@@ -42,4 +42,4 @@ A second rendering target requires its own record. This is not a deferral: no ta
 
 ## Status
 
-Proposed
+Accepted

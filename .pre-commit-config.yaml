@@ -213,20 +213,20 @@ repos:
         name: shellcheck (every shipped shell file)
         entry: shellcheck
         language: system
-        files: '^(bin/(plan|check-plan)|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|completions/plan\.bash|docs/plan/stories/011-plan-graph/graph-ladder)$'
+        files: '^(bin/plan|libexec/plan-lint|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|completions/plan\.bash|docs/plan/stories/011-plan-graph/graph-ladder)$'
         pass_filenames: true
 
       - id: shfmt
         name: shfmt (canonical shell formatting)
         entry: shfmt -d -i 2 -ci -bn -s
         language: system
-        files: '^(bin/(plan|check-plan)|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|completions/plan\.bash)$'
+        files: '^(bin/plan|libexec/plan-lint|lib/[^/]+\.sh|libexec/commands/[^/]+\.sh|(install|uninstall|install-common)\.sh|completions/plan\.bash)$'
         pass_filenames: true
 
   # --- Shipped schemas and every record they govern ---
   #
   # The split between the two is deliberate and mirrored here: check-jsonschema
-  # owns the shape of one lane file, check-plan owns every fact spanning two.
+  # owns the shape of one lane file, the linter owns every fact spanning two.
   - repo: local
     hooks:
       - id: plan-schema-metaschema
@@ -280,18 +280,18 @@ repos:
       # whenever the lane file happened not to be staged.
       - id: plan-linter-example
         name: the linter accepts its own worked example
-        entry: bin/check-plan share/example/docs/plan
+        entry: bin/plan validate share/example/docs/plan
         language: system
-        files: '^(bin/check-plan|share/example/)'
+        files: '^(bin/plan|libexec/|lib/|share/example/)'
         pass_filenames: false
 
       # The dogfooding gate: this project's own record must pass this project's
       # own linter, against a real docs root and a real project root.
       - id: plan-linter-self
         name: this project's plan zone passes this project's linter
-        entry: bin/check-plan docs/plan
+        entry: bin/plan validate docs/plan
         language: system
-        files: '^(bin/check-plan|docs/)'
+        files: '^(bin/plan|libexec/|lib/|docs/)'
         pass_filenames: false
 
       # The decision records carry rules AGENTS.md states in prose, and the bats

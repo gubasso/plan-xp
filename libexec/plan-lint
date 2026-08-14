@@ -3,6 +3,10 @@
 # legal ranking in backlog and todo, and close-date sequence in closed.
 # JSON Schema owns one lane file's shape. This script owns cross-file facts.
 #
+# It is internal. `plan validate` and `plan fix` are the surface; this file sits
+# under libexec/ and is on no PATH, which is what lets the program ship one
+# command while the checks stay in one place.
+#
 # The zone is located by the argument. The project root is the directory holding
 # .plan-xp.yml, found by walking up from that argument, which is what lets an
 # Amends path resolve against a root that is known rather than derived. Nothing
@@ -10,33 +14,19 @@
 # declared path must resolve.
 set -euo pipefail
 
-# The record reader is a library, so this program and every verb of `plan` read
-# one implementation of what a lane file says. Binding it is the one thing that
-# cannot itself be shared: the resolution has to run before anything is sourced.
-# The two layouts are the same two the entry point resolves between — flat in a
-# checkout, namespaced under the program name in an install.
-__check_plan_script_dir() {
-  local src="${BASH_SOURCE[0]}" dir
-  while [ -L "$src" ]; do
-    dir="$(cd -P "$(dirname "$src")" && pwd)"
-    src="$(readlink "$src")"
-    [ "${src:0:1}" = / ] || src="$dir/$src"
-  done
-  cd -P "$(dirname "$src")" && pwd
+# The record reader is a library, and the caller has already resolved where it
+# lives — so this file is handed the directory rather than repeating a layout
+# resolution that would then be a second place the two layouts are described.
+[ -n "${PLAN_XP_LIB_DIR:-}" ] || {
+  printf 'plan-lint: PLAN_XP_LIB_DIR is unset; this program is run by plan, not directly\n' >&2
+  exit 2
 }
-
-CHECK_PLAN_ROOT="$(dirname "$(__check_plan_script_dir)")"
-if [ -d "$CHECK_PLAN_ROOT/lib/plan-xp" ]; then
-  CHECK_PLAN_LIB_DIR="$CHECK_PLAN_ROOT/lib/plan-xp"
-else
-  CHECK_PLAN_LIB_DIR="$CHECK_PLAN_ROOT/lib"
-fi
-[ -f "$CHECK_PLAN_LIB_DIR/record.sh" ] || {
-  printf 'check-plan: no record library at %s/record.sh\n' "$CHECK_PLAN_LIB_DIR" >&2
+[ -f "$PLAN_XP_LIB_DIR/record.sh" ] || {
+  printf 'plan-lint: no record library at %s/record.sh\n' "$PLAN_XP_LIB_DIR" >&2
   exit 1
 }
 # shellcheck source=../lib/record.sh
-source "$CHECK_PLAN_LIB_DIR/record.sh"
+source "$PLAN_XP_LIB_DIR/record.sh"
 
 MODE=check
 case "${1:-}" in
@@ -49,11 +39,11 @@ case "${1:-}" in
     shift
     ;;
   --help)
-    printf 'usage: check-plan [--rank-fix|--rank-slots] PLAN_DIR\n'
+    printf 'usage: plan-lint [--rank-fix|--rank-slots] PLAN_DIR\n'
     exit 0
     ;;
   --*)
-    printf 'check-plan: unknown option %s\n' "$1" >&2
+    printf 'plan-lint: unknown option %s\n' "$1" >&2
     exit 2
     ;;
 esac
@@ -61,7 +51,7 @@ esac
 # No default. A built-in layout guess here would be this program asserting a
 # directory shape it has no business asserting.
 if [ "${1:-}" = "" ]; then
-  printf 'usage: check-plan [--rank-fix|--rank-slots] PLAN_DIR\n' >&2
+  printf 'usage: plan-lint [--rank-fix|--rank-slots] PLAN_DIR\n' >&2
   exit 2
 fi
 PLAN_DIR="${1%/}"
@@ -191,7 +181,7 @@ for id in "${ALL_IDS[@]}"; do
     fail "$loc" "entry $id has no slug"
     continue
   }
-  story="$STORY_DIR/$id-$slug.md"
+  story="$(plan::record::story_path "$PLAN_DIR" "$id")"
   if [ ! -f "$story" ]; then
     fail "$loc" "no story file $story"
     continue
@@ -286,12 +276,14 @@ for id in "${ALL_IDS[@]}"; do
     || fail "$loc" "succeeded_by $succ, which is in no lane"
 done
 
-# Open questions supply the second half of eligibility.
+# Open questions supply the second half of eligibility. The library owns the
+# parse so that every reader agrees on which entries are blocked; what follows is
+# only this program's judgment of what it found.
+plan::record::scan_questions "$QUESTIONS"
 if [ -f "$QUESTIONS" ]; then
-  while IFS=: read -r ln raw; do
-    ids="$(printf '%s' "$raw" \
-      | sed 's/^[[:space:]]*Blocks:[[:space:]]*//; s/[[:space:]]*—.*$//' \
-      | tr ',' '\n' | tr -d ' ' | grep -v '^$' || true)"
+  for blocks_line in ${QUESTION_BLOCKS[@]+"${QUESTION_BLOCKS[@]}"}; do
+    ln="${blocks_line%%$'\037'*}"
+    ids="${blocks_line#*$'\037'}"
     loc="$QUESTIONS:$ln"
     if [ -z "$ids" ]; then
       fail "$loc" "Blocks: names no story id (grammar: Blocks: 004, 005 — why)"
@@ -303,7 +295,6 @@ if [ -f "$QUESTIONS" ]; then
         fail "$loc" "blocks $id, which is in no lane"
         continue
       fi
-      BLOCKED_OF[$id]=1
       plan::record::is_closed "$id" || open_count=$((open_count + 1))
       for work_lane in "${WORK_LANES[@]}"; do
         [ "${LANE_OF[$id]}" = "$work_lane" ] \
@@ -311,7 +302,7 @@ if [ -f "$QUESTIONS" ]; then
       done
     done
     [ "$open_count" -gt 0 ] || fail "$loc" "stale: every story it blocks is closed"
-  done < <(grep -n '^[[:space:]]*Blocks:' "$QUESTIONS" || true)
+  done
 
   # A question with no Blocks line would otherwise be invisible to every check
   # above, so the rule that a question blocking nothing belongs in drafts is
@@ -326,37 +317,13 @@ if [ -f "$QUESTIONS" ]; then
   ' "$QUESTIONS")
 fi
 
-# Cycles, by Kahn's algorithm over all needs edges.
-declare -A INDEGREE REMOVED
-for id in "${ALL_IDS[@]}"; do INDEGREE[$id]=0; done
-for id in "${ALL_IDS[@]}"; do
-  for need in ${NEEDS_OF[$id]:-}; do
-    [ -n "${LANE_OF[$need]:-}" ] && [ "$need" != "$id" ] || continue
-    INDEGREE[$id]=$((INDEGREE[$id] + 1))
-  done
-done
-remaining=${#ALL_IDS[@]}
-progress=1
-while [ "$progress" -eq 1 ]; do
-  progress=0
-  for id in "${ALL_IDS[@]}"; do
-    [ -z "${REMOVED[$id]:-}" ] || continue
-    [ "${INDEGREE[$id]}" -eq 0 ] || continue
-    REMOVED[$id]=1
-    remaining=$((remaining - 1))
-    progress=1
-    for other in "${ALL_IDS[@]}"; do
-      for need in ${NEEDS_OF[$other]:-}; do
-        [ "$need" = "$id" ] && INDEGREE[$other]=$((INDEGREE[$other] - 1))
-      done
-    done
-  done
-done
-if [ "$remaining" -gt 0 ]; then
-  cycle=""
-  for id in "${ALL_IDS[@]}"; do [ -n "${REMOVED[$id]:-}" ] || cycle="$cycle $id"; done
-  fail "$LANE_DIR" "dependency cycle among:$cycle"
-fi
+# Cycles come out of the library's order, which reports one through the sink it
+# is handed rather than by looping. The order itself is not used here; this
+# program judges ranking, and the views draw the order.
+cycle_note() { # cycle_note <location> <message>
+  fail "$LANE_DIR" "$2"
+}
+plan::record::topo_order cycle_note >/dev/null || true
 
 # Ranking checks: R2 in backlog and todo; R1 in todo only.
 for lane in backlog todo; do

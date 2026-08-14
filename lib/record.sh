@@ -11,13 +11,25 @@
 PLAN_RECORD_CONFIG_NAME=.plan-xp.yml
 PLAN_RECORD_LANES=(backlog todo doing review closed)
 
+# The same five lanes in the order the record ranks them, which is not the order
+# they are read in. Position within a lane is priority, and todo outranks
+# backlog — so an order that fell back on scan order would put the least urgent
+# lane first and call it the record's own answer.
+PLAN_RECORD_RANKED_LANES=(doing todo backlog review closed)
+
 # The record model, keyed by id, and the id order in file order per lane. A
-# caller reads these after a scan; BLOCKED_OF is the one that is written from
-# outside, by whatever reads the open questions, because a blocking edge lives
-# in a document rather than in a lane file.
-declare -A LANE_OF SLUG_OF TYPE_OF POINTS_OF NEEDS_OF EPIC_OF
-declare -A OUTCOME_OF CLOSED_OF SUCC_OF LINE_OF INDEX_OF BLOCKED_OF
+# caller reads these after a scan. A blocking edge lives in a document rather
+# than in a lane file, so BLOCKED_OF is filled by the question scan below; both
+# scans run before any consumer asks what is eligible.
+declare -A LANE_OF SLUG_OF TYPE_OF POINTS_OF NEEDS_OF EPIC_OF SUMMARY_OF
+declare -A OUTCOME_OF CLOSED_OF SUCC_OF LINE_OF INDEX_OF BLOCKED_OF POSITION_OF
 ALL_IDS=()
+
+# One entry per `Blocks:` line, as `<line>US<space-separated ids>`, in file
+# order. The scan fills it and judges none of it: whether a line naming no id is
+# a failure or a note is the caller's question, and the caller needs the parse
+# either way.
+QUESTION_BLOCKS=()
 
 # Scalars out of .plan-xp.yml, in the same canonical flat subset the lane parser
 # accepts, one level of nesting deep so `iteration.start` is reachable. It
@@ -149,7 +161,8 @@ plan::record::scan() { # scan <lane dir> <sink>
         epic) EPIC_OF[$id]="$val" ;;
         # The schema owns every bound on the summary, and an overlong one breaks
         # nothing at runtime, so the scan records the field and judges none of it.
-        summary | note | tags) ;;
+        summary) SUMMARY_OF[$id]="$val" ;;
+        note | tags) ;;
         outcome) OUTCOME_OF[$id]="$val" ;;
         closed) CLOSED_OF[$id]="$val" ;;
         succeeded_by) SUCC_OF[$id]="$val" ;;
@@ -168,6 +181,48 @@ plan::record::scan() { # scan <lane dir> <sink>
     [ "$declared_lane" = "$lane" ] \
       || "$sink" "$file" "lane: '$declared_lane' does not match the file name '$lane'"
   done
+
+  # One number per entry saying where the record puts it, across the lanes and
+  # within them. Every tiebreak reads this, so there is one place the reading of
+  # position lives and no consumer has to reconstruct it.
+  local position=0
+  for lane in "${PLAN_RECORD_RANKED_LANES[@]}"; do
+    while read -r id; do
+      [ -n "$id" ] || continue
+      position=$((position + 1))
+      POSITION_OF[$id]="$position"
+    done < <(plan::record::lane_ids "$lane")
+  done
+}
+
+# The second edge kind. A question names the stories it blocks on one line, and
+# the ids it names are the whole of what this reads: whether a line naming none
+# is a defect, whether an id in no lane is a defect, and whether a question that
+# blocks only closed stories is stale are all judgments, and they stay with the
+# caller that knows which of the three classes it is reporting.
+plan::record::scan_questions() { # scan_questions <questions file>
+  local file="$1" ln raw ids id
+  QUESTION_BLOCKS=()
+  [ -f "$file" ] || return 0
+
+  while IFS=: read -r ln raw; do
+    ids="$(printf '%s' "$raw" \
+      | sed 's/^[[:space:]]*Blocks:[[:space:]]*//; s/[[:space:]]*—.*$//' \
+      | tr ',' '\n' | tr -d ' ' | grep -v '^$' || true)"
+    ids="$(printf '%s' "$ids" | tr '\n' ' ')"
+    QUESTION_BLOCKS+=("$ln"$'\037'"${ids% }")
+    for id in $ids; do
+      [ -n "${LANE_OF[$id]:-}" ] || continue
+      BLOCKED_OF[$id]=1
+    done
+  done < <(grep -n '^[[:space:]]*Blocks:' "$file" || true)
+}
+
+# The filename agreement, in the one direction a consumer needs it. The other
+# direction — a file with no entry — is a defect only a gate cares about, and it
+# reads the directory rather than an id.
+plan::record::story_path() { # story_path <zone dir> <id>
+  printf '%s/stories/%s-%s.md\n' "$1" "$2" "${SLUG_OF[$2]:-}"
 }
 
 plan::record::is_closed() { # is_closed <id>
@@ -182,6 +237,65 @@ plan::record::eligible() { # eligible <id>
   for need in ${NEEDS_OF[$id]:-}; do
     plan::record::is_closed "$need" || return 1
   done
+}
+
+# Kahn's algorithm over the needs edges, emitting one id per line. Among the
+# entries the edges leave free, the one earliest in the record goes first: an
+# order that reached for anything else — kinship, points, lane — would be
+# priority, and priority is a person's to state.
+#
+# A cycle is reported through the sink and the ids in it are withheld, because an
+# order that silently omitted them would read as a complete answer.
+plan::record::topo_order() { # topo_order <sink> -> ids, one per line
+  local sink="$1" id need other pick remaining
+  local -A indegree=() removed=()
+
+  for id in "${ALL_IDS[@]}"; do indegree[$id]=0; done
+  for id in "${ALL_IDS[@]}"; do
+    for need in ${NEEDS_OF[$id]:-}; do
+      [ -n "${LANE_OF[$need]:-}" ] && [ "$need" != "$id" ] || continue
+      indegree[$id]=$((indegree[$id] + 1))
+    done
+  done
+
+  remaining=${#ALL_IDS[@]}
+  while [ "$remaining" -gt 0 ]; do
+    pick=""
+    for id in "${ALL_IDS[@]}"; do
+      [ -z "${removed[$id]:-}" ] || continue
+      [ "${indegree[$id]}" -eq 0 ] || continue
+      [ -z "$pick" ] || [ "${POSITION_OF[$id]}" -lt "${POSITION_OF[$pick]}" ] || continue
+      pick="$id"
+    done
+    [ -n "$pick" ] || break
+
+    removed[$pick]=1
+    remaining=$((remaining - 1))
+    printf '%s\n' "$pick"
+    for other in "${ALL_IDS[@]}"; do
+      [ -z "${removed[$other]:-}" ] || continue
+      for need in ${NEEDS_OF[$other]:-}; do
+        [ "$need" = "$pick" ] && indegree[$other]=$((indegree[$other] - 1))
+      done
+    done
+  done
+
+  [ "$remaining" -eq 0 ] && return 0
+  local cycle=""
+  for id in "${ALL_IDS[@]}"; do [ -n "${removed[$id]:-}" ] || cycle="$cycle $id"; done
+  "$sink" "record" "dependency cycle among:$cycle"
+  return 1
+}
+
+# The antichain: everything startable right now, in record order. It is what a
+# plan groups under `eligible`, and R1 is the claim that todo.yml's head is in it.
+plan::record::eligible_ids() { # eligible_ids -> ids, one per line
+  local id
+  for id in "${ALL_IDS[@]}"; do
+    plan::record::is_closed "$id" && continue
+    plan::record::eligible "$id" && printf '%s\n' "$id"
+  done
+  return 0
 }
 
 plan::record::lane_ids() { # lane_ids <lane>

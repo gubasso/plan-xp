@@ -83,9 +83,9 @@ test-shell:
 #      passes the linter this project ships — which is the dogfooding test
 [doc('Gate: the linter accepts the worked example and this repository plan zone.')]
 test-linter:
-    nix develop --command bin/check-plan share/example/docs/plan
-    nix develop --command bin/check-plan docs/plan
-    nix develop --command bin/check-plan --rank-slots docs/plan
+    nix develop --command bin/plan validate share/example/docs/plan
+    nix develop --command bin/plan validate docs/plan
+    nix develop --command bin/plan fix --slots docs/plan
 
 #   5. the behavioural suite: cross-file rules, the writer's guarantees, the
 #      host-binding resolution, the command surface, the installer, and the

@@ -121,10 +121,33 @@ Combined as one environment: 71 MiB for all three.
 `gum join --horizontal` is the specific reason to take a dependency for layout at all. Joining
 variable-height blocks side by side without an off-by-one is the bug every hand-rolled board has.
 
-None of the three is installed by this build. Each would be an optional dependency under
-[ADR-0012](../decisions/ADR-0012-a-program-may-declare-optional-runtime-dependencies.md), owing a
-devShell entry, a probe with a version floor, and a declared fallback, and the story that adopts one
-is what pays those three costs.
+`gum` is adopted, on the terms
+[ADR-0012](../decisions/ADR-0012-a-program-may-declare-optional-runtime-dependencies.md) sets: the
+column joiner reaches for it and stacks sections when it is absent, so no output depends on having
+it. It is in the devShell because the case proving those two paths carry the same content has to run
+both, and it is left out of the installed wrapper because a caller must be able to lack it.
+
+`datamash` and `asciigraph` are not installed by this build. Each would owe the same three costs —
+a devShell entry, a probe with a version floor, and a declared fallback — and the story that adopts
+one is what pays them.
+
+## The renderers
+
+`lib/render.sh` holds four renderers and the joiner. Each takes numbers on stdin and writes glyphs on
+stdout, knows nothing about a lane, and is therefore testable without a record.
+
+| Renderer    | Takes                 | Emits                                              |
+| ----------- | --------------------- | -------------------------------------------------- |
+| `sparkline` | a series              | one row of eighth-blocks, min-to-max scaled        |
+| `hbar`      | label, value, total   | a bar at eighth-cell precision                     |
+| `vbar`      | label, value, per row | a column chart, stacking rows beyond eight levels  |
+| `halfblock` | a grid of levels      | two data rows per text row, in colour              |
+| `join`      | section files         | columns through `gum`, stacked sections without it |
+
+Two behaviours are decisions rather than implementation. A flat series renders at mid-height, because
+it has no shape and drawing it empty or full would assert a low or a high the numbers do not carry.
+And `--plain` swaps Block Elements for ASCII across every renderer, so a terminal without the glyph
+coverage loses the tier and not the panel.
 
 ## Declined, and why the number matters
 

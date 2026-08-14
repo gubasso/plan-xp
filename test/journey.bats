@@ -137,7 +137,7 @@ init() { # init <args...>
   run env PREFIX="$prefix" DESTDIR= "$PROJECT_DIR/uninstall.sh"
   assert_success
   assert_file_not_exist "$prefix/bin/plan"
-  assert_file_not_exist "$prefix/bin/check-plan"
+  assert_file_not_exist "$prefix/libexec/plan-xp/plan-lint"
 
   assert_file_exist "$HOST/.plan-xp.yml"
   assert_file_exist "$HOST/docs/plan/lanes/todo.yml"

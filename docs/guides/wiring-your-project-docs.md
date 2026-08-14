@@ -18,13 +18,13 @@ plan_dir: docs/plan
 iteration:
   start: "2026-08-17"
   length_days: 14
-$ check-plan docs/plan
+$ plan validate docs/plan
 ```
 
 If the declaration is stale you get a named failure rather than a wrong root:
 
 ```console
-$ check-plan docs/plan
+$ plan validate docs/plan
 /srv/my-project/.plan-xp.yml: plan_dir 'documentation/work' does not name the plan directory given (docs/plan)
 ```
 
@@ -32,7 +32,7 @@ If there is no config file anywhere above the zone, there is no root to resolve 
 is guessed:
 
 ```console
-$ check-plan docs/plan
+$ plan validate docs/plan
 .plan-xp.yml: required file is absent at or above docs/plan — the plan directory and the iteration anchor are decisions, not facts
 ```
 
@@ -159,7 +159,7 @@ produced it — which is why the document carries no inverse list of stories.
 ## 6. Verify
 
 ```console
-$ check-plan docs/plan
+$ plan validate docs/plan
 $ echo $?
 0
 ```
@@ -169,7 +169,7 @@ Then prove the check is live rather than vacuous, once:
 ```console
 $ sed -i 's#`docs/reference/rate-limiting.md`#`docs/reference/never-written.md`#' \
     docs/plan/stories/007-rate-limit.md
-$ check-plan docs/plan
+$ plan validate docs/plan
 docs/plan/stories/007-rate-limit.md:31: Amends path does not exist: docs/reference/never-written.md
 $ git checkout docs/plan/stories/007-rate-limit.md
 ```

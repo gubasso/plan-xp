@@ -29,14 +29,19 @@ PLAN_XP_ROOT="$(dirname "$PLAN_XP_BIN_DIR")"
 # libexec/ and an unnamespaced core.sh would collide.
 if [ -d "$PLAN_XP_ROOT/lib/plan-xp" ]; then
   PLAN_XP_LIB_DIR="$PLAN_XP_ROOT/lib/plan-xp"
-  PLAN_XP_LIBEXEC_DIR="$PLAN_XP_ROOT/libexec/plan-xp/commands"
+  PLAN_XP_LIBEXEC_ROOT="$PLAN_XP_ROOT/libexec/plan-xp"
   PLAN_XP_SHARE_DIR="$PLAN_XP_ROOT/share/plan-xp"
 else
   PLAN_XP_LIB_DIR="$PLAN_XP_ROOT/lib"
-  PLAN_XP_LIBEXEC_DIR="$PLAN_XP_ROOT/libexec/commands"
+  PLAN_XP_LIBEXEC_ROOT="$PLAN_XP_ROOT/libexec"
   PLAN_XP_SHARE_DIR="$PLAN_XP_ROOT/share"
 fi
-readonly PLAN_XP_BIN_DIR PLAN_XP_ROOT PLAN_XP_LIB_DIR PLAN_XP_LIBEXEC_DIR PLAN_XP_SHARE_DIR
+PLAN_XP_LIBEXEC_DIR="$PLAN_XP_LIBEXEC_ROOT/commands"
+readonly PLAN_XP_BIN_DIR PLAN_XP_ROOT PLAN_XP_LIB_DIR
+readonly PLAN_XP_LIBEXEC_ROOT PLAN_XP_LIBEXEC_DIR PLAN_XP_SHARE_DIR
+# The checks under libexec/ read the record through the same library this frame
+# resolved, rather than resolving the two layouts a second time.
+export PLAN_XP_LIB_DIR
 
 # helpers is eager because every other file calls its diagnostics; loader and
 # core are eager because dispatch itself lives in them, and record is eager

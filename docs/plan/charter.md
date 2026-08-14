@@ -17,7 +17,9 @@ that proves its record obeys the method.
 
 - No default for a path a project must declare. A value guessed on a project's behalf is a value
   nobody can be wrong about.
-- No second store of anything the record, the filesystem, or repository history already holds.
+- No second store of anything the record or the filesystem already holds. Repository history is not
+  among them: a rebase rewrites it, a squash deletes it, and a shallow clone never carries it, so it
+  is an external store this method may not lean on.
 - No capability documented as reference before it exists. Unbuilt work lives here.
 - No compiled artifact. This project ships scripts and documents a reader can read.
 

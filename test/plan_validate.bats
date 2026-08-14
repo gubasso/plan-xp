@@ -46,7 +46,7 @@ setup() {
 @test "plan_validate::missing_schemas_are_not_a_skip" {
   local root="$BATS_TEST_TMPDIR/no-schemas"
   mkdir -p "$root/bin" "$root/share"
-  cp "$PROJECT_DIR/bin/plan" "$PROJECT_DIR/bin/check-plan" "$root/bin/"
+  cp "$PROJECT_DIR/bin/plan" "$root/bin/"
   ln -s "$PROJECT_DIR/lib" "$root/lib"
   ln -s "$PROJECT_DIR/libexec" "$root/libexec"
 
@@ -62,7 +62,7 @@ setup() {
 @test "plan_validate::propagates_a_schema_failure" {
   write_summary "$ZONE/lanes/todo.yml" "$(head_chars 12)"
 
-  run "$CHECK" "$ZONE"
+  run check "$ZONE"
   assert_success
 
   run "$PLAN" validate "$ZONE"

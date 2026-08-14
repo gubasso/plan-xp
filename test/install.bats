@@ -16,7 +16,7 @@ setup() {
   assert_success
 
   assert_file_executable "$PREFIX_DIR/bin/plan"
-  assert_file_executable "$PREFIX_DIR/bin/check-plan"
+  assert_file_executable "$PREFIX_DIR/libexec/plan-xp/plan-lint"
   assert_file_exist "$PREFIX_DIR/lib/plan-xp/core.sh"
   assert_file_exist "$PREFIX_DIR/lib/plan-xp/loader.sh"
   assert_file_exist "$PREFIX_DIR/lib/plan-xp/helpers.sh"
@@ -49,7 +49,7 @@ setup() {
 @test "install: the installed linter validates the installed worked example" {
   env DESTDIR="$STAGE" PREFIX=/usr/local "$PROJECT_DIR/install.sh" > /dev/null 2>&1
 
-  run "$PREFIX_DIR/bin/check-plan" "$PREFIX_DIR/share/plan-xp/example/docs/plan"
+  run "$PREFIX_DIR/bin/plan" validate "$PREFIX_DIR/share/plan-xp/example/docs/plan"
   assert_success
 }
 
@@ -65,7 +65,7 @@ setup() {
   assert_success
 
   assert_file_not_exist "$PREFIX_DIR/bin/plan"
-  assert_file_not_exist "$PREFIX_DIR/bin/check-plan"
+  assert_file_not_exist "$PREFIX_DIR/libexec/plan-xp/plan-lint"
   assert_file_not_exist "$PREFIX_DIR/lib/plan-xp/core.sh"
   assert_file_not_exist "$PREFIX_DIR/share/plan-xp/schema/plan-lane.schema.json"
   assert_file_not_exist "$PREFIX_DIR/share/bash-completion/completions/plan"
@@ -108,18 +108,20 @@ setup() {
 }
 
 # The guard has to cover every destination in a shared directory, not just the
-# command. Guarding `bin/plan` alone while writing four such paths is an ownership
-# claim the installer cannot keep: a prefix holding someone else's check-plan,
+# command. Guarding `bin/plan` alone while writing three such paths is an ownership
+# claim the installer cannot keep: a prefix holding someone else's plan,
 # completion, or man page would pass the guard and be overwritten regardless.
-@test "install: refuses to clobber a foreign check-plan" {
+@test "install: refuses to clobber a foreign plan" {
   mkdir -p "$PREFIX_DIR/bin"
-  printf 'not ours\n' > "$PREFIX_DIR/bin/check-plan"
+  printf 'not ours\n' > "$PREFIX_DIR/bin/plan"
 
   run env DESTDIR="$STAGE" PREFIX=/usr/local "$PROJECT_DIR/install.sh"
   assert_failure
   assert_output --partial 're-run with --force'
-  assert_equal "$(cat "$PREFIX_DIR/bin/check-plan")" 'not ours'
-  assert_file_not_exist "$PREFIX_DIR/bin/plan"
+  assert_equal "$(cat "$PREFIX_DIR/bin/plan")" 'not ours'
+  # Nothing else was written either: a refused install leaves no half-install
+  # behind for the next run to trip over.
+  assert_file_not_exist "$PREFIX_DIR/libexec/plan-xp/plan-lint"
 }
 
 @test "install: refuses to clobber a foreign completion" {
@@ -197,9 +199,11 @@ setup() {
       fail "installed $rel but the manifest does not name it"
   done < <(find "$stage" -type f)
 
-  # A discovery that selects nothing passes for the wrong reason. Four shared
-  # destinations are installed unconditionally on a stage with scdoc available.
-  [ "$found" -ge 4 ] ||
+  # A discovery that selects nothing passes for the wrong reason. Three shared
+  # destinations are installed unconditionally on a stage with scdoc available:
+  # the command, the man page, and the completion. Everything else lands under a
+  # directory this project owns whole.
+  [ "$found" -ge 3 ] ||
     fail "found only $found shared file(s) under the stage; the discovery is wrong"
 }
 

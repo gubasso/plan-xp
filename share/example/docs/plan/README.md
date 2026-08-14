@@ -14,5 +14,5 @@ The topmost entry of `doing.yml`, or of `todo.yml` when `doing.yml` is empty, is
 the current story. Nothing stores that; it is read off the record.
 
 ```bash
-check-plan docs/plan
+plan validate docs/plan
 ```

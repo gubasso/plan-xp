@@ -30,7 +30,7 @@ Take the next id from the shared sequence. One id names one thing, so an epic ne
 id, and the linter rejects one that does.
 
 ```bash
-PLAN_XP_DATA="$(dirname "$(dirname "$(command -v check-plan)")")/share/plan-xp"
+PLAN_XP_DATA="$(dirname "$(dirname "$(command -v plan)")")/share/plan-xp"
 mkdir -p docs/plan/epics
 cp "$PLAN_XP_DATA"/init/templates/epic.md docs/plan/epics/014-session-hardening.md
 ```

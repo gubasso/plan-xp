@@ -33,13 +33,7 @@ not implemented in this build:
   Each of the following is a story in this project's own plan record, not a
   command you can run. Until one lands, the capability it names is unavailable.
 
-    fix  board  graph  velocity  flow  epics  dashboard  doctor
-
-  The rank repair is available through the check-plan program shipped beside
-  this one:
-
-    check-plan --rank-slots <plan-dir>
-    check-plan --rank-fix <plan-dir>
+    board  graph  velocity  flow  epics  dashboard  doctor
 
 exit codes:
   0  the command did what was asked

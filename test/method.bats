@@ -43,7 +43,7 @@ init() { # init <args...>
   # reason the placeholder exists.
   run grep -F 'plan validate docs/plan' "$HOST/docs/plan/AGENTS.md"
   assert_success
-  run grep -F 'check-plan --rank-fix docs/plan' "$HOST/docs/plan/AGENTS.md"
+  run grep -F 'plan fix docs/plan' "$HOST/docs/plan/AGENTS.md"
   assert_success
 }
 
@@ -51,7 +51,7 @@ init() { # init <args...>
   init
   assert_file_exist "$HOST/docs/plan/AGENTS.md"
 
-  run "$CHECK" "$HOST/docs/plan"
+  run check "$HOST/docs/plan"
   assert_success
 }
 

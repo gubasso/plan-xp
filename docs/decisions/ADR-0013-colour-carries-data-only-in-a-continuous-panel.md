@@ -42,4 +42,4 @@ The test is mechanical and belongs in the suite: strip the escapes and assert wh
 
 ## Status
 
-Proposed
+Accepted

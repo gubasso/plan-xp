@@ -60,7 +60,6 @@ plan_xp::resolve_paths() {
 plan_xp::shared_targets() {
   printf '%s\n' \
     "$BINDIR/$PROGRAM" \
-    "$BINDIR/check-plan" \
     "$MAN1DIR/$PROGRAM.1" \
     "$COMPLETIONDIR/$PROGRAM"
 }
@@ -73,7 +72,7 @@ MAN_INSTALLED=0
 plan_xp::require_source_tree() {
   local required=(
     "$SOURCE_DIR/bin/$PROGRAM"
-    "$SOURCE_DIR/bin/check-plan"
+    "$SOURCE_DIR/libexec/plan-lint"
     "$SOURCE_DIR/lib/core.sh"
     "$SOURCE_DIR/libexec/commands"
     "$SOURCE_DIR/share/schema"
@@ -94,7 +93,10 @@ plan_xp::mkdirs() {
 
 plan_xp::install_files() {
   install -m 0755 "$SOURCE_DIR/bin/$PROGRAM" "${DESTDIR}${BINDIR}/$PROGRAM"
-  install -m 0755 "$SOURCE_DIR/bin/check-plan" "${DESTDIR}${BINDIR}/check-plan"
+  # The checks are internal: under libexec/ they are reachable by the two verbs
+  # that run them and by nothing on PATH, which is what makes bin/ one file.
+  install -m 0755 "$SOURCE_DIR/libexec/plan-lint" \
+    "${DESTDIR}$(dirname "$LIBEXECDIR")/plan-lint"
 
   local file
   # Discovered rather than enumerated, the same way the command files below are:
@@ -135,7 +137,6 @@ plan_xp::install_files() {
 plan_xp::write_manifest() {
   {
     printf '%s\n' "$BINDIR/$PROGRAM"
-    printf '%s\n' "$BINDIR/check-plan"
     [ "$MAN_INSTALLED" -eq 0 ] || printf '%s\n' "$MAN1DIR/$PROGRAM.1"
     printf '%s\n' "$COMPLETIONDIR/$PROGRAM"
     printf '%s\n' "$LIBDIR"

@@ -54,15 +54,14 @@
             runHook postInstall
           '';
 
-          # The two entry points resolve their libraries from their own location,
-          # so they need no wrapper. They do need the runtime on PATH when the
-          # caller's environment is minimal, which is what this adds.
+          # The entry point resolves its libraries from its own location, so it
+          # needs no wrapper for that. It does need the runtime on PATH when the
+          # caller's environment is minimal, which is what this adds — and the
+          # checks under libexec/ inherit that PATH, being run by it.
           postFixup = ''
-            for exe in "$out/bin/plan" "$out/bin/check-plan"; do
-              wrapProgram "$exe" --prefix PATH : ${
-                pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.findutils ]
-              }
-            done
+            wrapProgram "$out/bin/plan" --prefix PATH : ${
+              pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.gawk pkgs.findutils ]
+            }
           '';
 
           meta = with pkgs.lib; {
@@ -121,16 +120,16 @@
           check-jsonschema --schemafile share/schema/plan-lane.schema.json \
             share/init/lanes/*.yml
 
-          shellcheck bin/plan bin/check-plan lib/*.sh libexec/commands/*.sh \
+          shellcheck bin/plan libexec/plan-lint lib/*.sh libexec/commands/*.sh \
             install.sh uninstall.sh install-common.sh \
             completions/plan.bash \
             docs/plan/stories/011-plan-graph/graph-ladder
           shfmt -d -i 2 -ci -bn -s bin lib libexec \
             install.sh uninstall.sh install-common.sh completions/plan.bash
 
-          bash bin/check-plan share/example/docs/plan
-          bash bin/check-plan docs/plan
-          bash bin/check-plan --rank-slots docs/plan
+          bash bin/plan validate share/example/docs/plan
+          bash bin/plan validate docs/plan
+          bash bin/plan fix --slots docs/plan
 
           bats test/
 
@@ -197,6 +196,14 @@
             pkgs.shfmt
             batsWith
             pkgs.scdoc
+
+            # gum is optional at runtime under ADR-0012: the column joiner uses
+            # it when it is there and stacks sections when it is not. The case
+            # that proves those two agree needs both branches, and a branch that
+            # only runs where the maintainer happens to have the tool is the
+            # ungated gate ADR-0016 rules out. So it is present here to be
+            # tested, and absent from the wrapper above to stay optional.
+            pkgs.gum
 
             # Release wiring: the changelog is generated from conventional
             # commits rather than hand-maintained.

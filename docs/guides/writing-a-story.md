@@ -12,7 +12,7 @@ Ids are three digits and shared with epics, so one id names one thing anywhere i
 next unused one.
 
 ```bash
-PLAN_XP_DATA="$(dirname "$(dirname "$(command -v check-plan)")")/share/plan-xp"
+PLAN_XP_DATA="$(dirname "$(dirname "$(command -v plan)")")/share/plan-xp"
 cp "$PLAN_XP_DATA"/init/templates/story.md docs/plan/stories/007-rate-limit.md
 ```
 
@@ -132,7 +132,7 @@ stories:
 ```
 
 ```console
-$ check-plan docs/plan
+$ plan validate docs/plan
 $ echo $?
 0
 ```

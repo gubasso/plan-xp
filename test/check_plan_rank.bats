@@ -14,9 +14,9 @@ setup() {
   make_todo_illegal "$zone/lanes/todo.yml"
   grep -q '^# yaml-language-server:' "$zone/lanes/todo.yml"
 
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
-  run "$CHECK" "$zone"
+  run check "$zone"
   assert_success
 
   # Comments, modelines, and blank lines survive.
@@ -32,7 +32,7 @@ setup() {
 @test "identity: legal input is byte-identical after a repair" {
   zone="$(copy_fixture identity)"
   cp "$zone/lanes/todo.yml" "$BATS_TEST_TMPDIR/todo.before"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   diff -u "$BATS_TEST_TMPDIR/todo.before" "$zone/lanes/todo.yml"
 }
@@ -42,7 +42,7 @@ setup() {
   sed -i 's/needs: \["006"\]/needs: ["002"]/' "$zone/lanes/todo.yml"
   make_todo_illegal "$zone/lanes/todo.yml"
   cp "$zone/lanes/todo.yml" "$BATS_TEST_TMPDIR/todo.before"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   diff -u "$BATS_TEST_TMPDIR/todo.before" "$zone/lanes/todo.yml"
 }
@@ -52,7 +52,7 @@ setup() {
   printf '%s' "$(cat "$zone/lanes/todo.yml")" > "$BATS_TEST_TMPDIR/todo.stripped"
   mv "$BATS_TEST_TMPDIR/todo.stripped" "$zone/lanes/todo.yml"
   cp "$zone/lanes/todo.yml" "$BATS_TEST_TMPDIR/todo.before"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   diff -u "$BATS_TEST_TMPDIR/todo.before" "$zone/lanes/todo.yml"
 }
@@ -60,7 +60,7 @@ setup() {
 @test "slots: reported slots compose into one legal order, so no id repeats" {
   zone="$(copy_fixture slots)"
   make_todo_illegal "$zone/lanes/todo.yml"
-  "$CHECK" --rank-slots "$zone" > "$BATS_TEST_TMPDIR/slots.txt"
+  check --rank-slots "$zone" > "$BATS_TEST_TMPDIR/slots.txt"
   run awk '
     /\.yml$/ { split("", seen); next }
     { for (i = 2; i <= NF; i++) if (seen[$i]++) { print "slot id repeated: " $i; exit 1 } }
@@ -71,9 +71,9 @@ setup() {
 @test "idempotent: a second repair has nothing left to do" {
   zone="$(copy_fixture idempotent)"
   make_todo_illegal "$zone/lanes/todo.yml"
-  "$CHECK" --rank-fix "$zone"
+  check --rank-fix "$zone"
   cp "$zone/lanes/todo.yml" "$BATS_TEST_TMPDIR/todo.once"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   diff -u "$BATS_TEST_TMPDIR/todo.once" "$zone/lanes/todo.yml"
 }
@@ -82,7 +82,7 @@ setup() {
   zone="$(copy_fixture cyclefix)"
   sed -i 's/needs: \["006"\]/needs: ["013"]/' "$zone/lanes/todo.yml"
   cp "$zone/lanes/backlog.yml" "$BATS_TEST_TMPDIR/backlog.before"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_failure
   diff -u "$BATS_TEST_TMPDIR/backlog.before" "$zone/lanes/backlog.yml"
 }
@@ -91,7 +91,7 @@ setup() {
   zone="$(copy_fixture epicrank)"
   sed -i 's/^    tags: \[release\]$/    epic: "014"/' "$zone/lanes/todo.yml"
   make_todo_illegal "$zone/lanes/todo.yml"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   grep -q '^    epic: "014"$' "$zone/lanes/todo.yml"
   [ "$(first_id "$zone/lanes/todo.yml")" = 006 ]
@@ -100,22 +100,22 @@ setup() {
 @test "closedorder: a close date out of sequence warns and never gates" {
   zone="$(copy_fixture closedorder)"
   close_review "$zone" 2026-07-15
-  "$CHECK" "$zone" 2> "$BATS_TEST_TMPDIR/warned.txt"
+  check "$zone" 2> "$BATS_TEST_TMPDIR/warned.txt"
   grep -q 'append-only log' "$BATS_TEST_TMPDIR/warned.txt"
 }
 
 @test "closedrepair: the writer restores the log order and then falls silent" {
   zone="$(copy_fixture closedrepair)"
   close_review "$zone" 2026-07-15
-  "$CHECK" --rank-fix "$zone" 2> /dev/null
+  check --rank-fix "$zone" 2> /dev/null
   [ "$(first_id "$zone/lanes/closed.yml")" = 003 ]
 
   # A clean record emits nothing at all on stderr: no failure, and no warning.
-  "$CHECK" "$zone" 2> "$BATS_TEST_TMPDIR/quiet.txt"
+  check "$zone" 2> "$BATS_TEST_TMPDIR/quiet.txt"
   [ ! -s "$BATS_TEST_TMPDIR/quiet.txt" ]
 
   cp "$zone/lanes/closed.yml" "$BATS_TEST_TMPDIR/closed.once"
-  "$CHECK" --rank-fix "$zone"
+  check --rank-fix "$zone"
   diff -u "$BATS_TEST_TMPDIR/closed.once" "$zone/lanes/closed.yml"
 }
 
@@ -136,7 +136,10 @@ setup() {
   printf '%s\n' '#!/usr/bin/env bash' 'exit 1' > "$shim/mv"
   chmod +x "$shim/mv"
 
-  run env PATH="$shim:$PATH" "$CHECK" --rank-fix "$zone"
+  # The linter directly, not the `check` helper: `env` runs a program and a
+  # shell function is not one, so routing through the helper here would exit 127
+  # and the assertion below would pass on a command that never ran.
+  run env PATH="$shim:$PATH" PLAN_XP_LIB_DIR="$PROJECT_DIR/lib" "$LINT" --rank-fix "$zone"
   assert_failure
 
   run find "$zone/lanes" -name '*.rank.*'
@@ -148,7 +151,7 @@ setup() {
   zone="$(copy_fixture closedidentity)"
   close_review "$zone" 2026-08-15
   cp "$zone/lanes/closed.yml" "$BATS_TEST_TMPDIR/closed.before"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   diff -u "$BATS_TEST_TMPDIR/closed.before" "$zone/lanes/closed.yml"
 }
@@ -157,7 +160,7 @@ setup() {
   zone="$(copy_fixture closedstable)"
   close_review "$zone" 2026-08-01
   cp "$zone/lanes/closed.yml" "$BATS_TEST_TMPDIR/closed.before"
-  run "$CHECK" --rank-fix "$zone"
+  run check --rank-fix "$zone"
   assert_success
   diff -u "$BATS_TEST_TMPDIR/closed.before" "$zone/lanes/closed.yml"
 }
