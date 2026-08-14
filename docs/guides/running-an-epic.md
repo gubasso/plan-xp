@@ -111,6 +111,26 @@ reader's view, not to the record's order.
 selection and nothing else, and what it shows as startable is what the edges already said. Take one
 entry from `eligible now` and ask again once it closes — the answer moves because the record did.
 
+## The handoff to a working session
+
+Writing the epic and its stories is the planning session's whole output. That is deliberate: an
+ad-hoc plan lives in one session and dies with it, while this one is gated, diffable, reviewable, and
+still there next week.
+
+A later session is pointed at the epic and asks:
+
+```console
+$ plan epic 014
+```
+
+It takes one entry from `eligible now`, works that story document, closes it, and asks again. Asking
+again is not optional. Closing an entry can make another eligible and can move the ranking, so a plan
+a session has been holding describes a record that no longer exists.
+
+For a session that would rather parse than read, `--json` emits the same answer against the shipped
+schema; for one that can be handed a path but not a pipe, `--write` lands it under the user cache and
+prints where. Neither is authoritative. The record is, and both are renderings of it.
+
 ## 7. Watch for the seam you got wrong
 
 One entry serves one end state. There is no way to write two, and that is the design.

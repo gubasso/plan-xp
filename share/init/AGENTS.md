@@ -189,6 +189,49 @@ and never reaches an exit code.
 Run the validation after every planning change. Run the repair deliberately, look at the diff, and
 validate again.
 
+## Planning with an epic
+
+A planning session writes an epic and the stories that serve it. That is the plan: the entries a gate
+accepts, a diff a reviewer can read, and a record that outlives the session that produced it.
+
+An epic holds the end state and nothing operational. It carries no member list, no acceptance
+criteria, and no ordering. Each story carries its own goal, acceptance, tasks, and points, because a
+story is the unit of work and an epic is not.
+
+Membership runs one way: an entry names its epic, and the document names no entries. Nothing to keep
+in sync, and nothing that can go stale.
+
+## Executing an epic
+
+An execution session names the epic and is told what to start:
+
+```bash
+<GATE_EPIC>
+```
+
+The answer partitions into what is startable now and what is waiting, with each waiting entry naming
+what it waits on. Prerequisites that serve another epic or none are in the answer too, marked — they
+are part of the work, and a plan that hid them could not be executed.
+
+Take one entry from the eligible group, work its story document, close it, and ask again. Ask again
+every time, because closing an entry can make another eligible and can move the ranking underneath a
+plan a session is still holding. An answer from ten minutes ago describes a record that no longer
+exists.
+
+What the answer is authoritative for: what serves the epic, what each entry waits on, and what is
+startable now. What it is not: a schedule. Its ordering past the eligible set is the dependency
+graph's reading, and choosing among several eligible entries is a person's call.
+
+An agent that would rather parse than read has a machine format, and a session that can be handed a
+path but not a pipe has a file:
+
+```bash
+<GATE_EPIC_JSON>
+```
+
+That file is a cache. It is rewritten on every call, read back by nothing, and required by no check —
+the record is the authority, and a plan on disk is only ever a rendering of it.
+
 ## What no gate catches
 
 - An empty section passes. `None` is a statement; blank is an omission, and only a reader can tell
@@ -199,6 +242,8 @@ validate again.
 - Whether the acceptance assertion ever reached the amended document is invisible to every tool. It
   is the one thing this method depends on most and gates least.
 - Whether a summary still describes the story it restates.
+- Whether an epic's members actually add up to its end state. The gate counts points and checks
+  edges; whether the pieces reach the goal is the judgment the epic exists to hold.
 
 Each of those is a review responsibility, which is why they are written down here.
 

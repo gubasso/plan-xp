@@ -84,3 +84,67 @@ init() { # init <args...>
 
   assert_equal "$(md5sum < "$HOST/docs/plan/AGENTS.md")" "$before"
 }
+
+# The epic loop the method teaches. A defect here fails a project that is not
+# this one, and cannot be swept from here once it has shipped.
+@test "method::teaches_both_halves_of_the_epic_loop" {
+  init
+  local doc="$HOST/docs/plan/AGENTS.md"
+
+  # Planning: the epic and its stories are the plan.
+  run grep -F 'Planning with an epic' "$doc"
+  assert_success
+  # Executing: name the epic, take one, ask again.
+  run grep -F 'Executing an epic' "$doc"
+  assert_success
+  run grep -F 'ask again' "$doc"
+  assert_success
+}
+
+@test "method::the_epic_verb_it_names_is_the_verb_this_build_ships" {
+  init
+  local doc="$HOST/docs/plan/AGENTS.md"
+
+  run grep -F 'plan epic <epic-id> docs/plan' "$doc"
+  assert_success
+  run grep -F 'plan epic <epic-id> --json docs/plan' "$doc"
+  assert_success
+  run grep -F 'plan epic <epic-id> --write docs/plan' "$doc"
+  assert_success
+}
+
+# The boundary ADR-0005 draws. A reader must not come away thinking an epic
+# sequences its members, because the whole ranking discipline rests on it not.
+@test "method::does_not_teach_an_epic_as_a_sequence" {
+  init
+  local doc="$HOST/docs/plan/AGENTS.md"
+
+  run grep -F 'no member list' "$doc"
+  assert_success
+  run grep -F 'no ordering' "$doc"
+  assert_success
+  # And it says what the answer is not, which is the half a reader skips.
+  run grep -F 'not: a schedule' "$doc"
+  assert_success
+}
+
+# The cache is described where a reader might otherwise trust the file over the
+# record, which is the one way that file can mislead.
+@test "method::names_the_cache_as_a_cache" {
+  init
+  run grep -F 'the record is the authority' "$HOST/docs/plan/AGENTS.md"
+  assert_success
+}
+
+# A substitution value carrying any character at all. Every sed delimiter is a
+# character a shell command can contain, and a `#` in the emitted line is what
+# turned that from a hazard into a failure.
+@test "method::substitution_survives_a_value_carrying_punctuation" {
+  init
+  local doc="$HOST/docs/plan/AGENTS.md"
+
+  run grep -F '# parse it' "$doc"
+  assert_success
+  run grep -n '<GATE' "$doc"
+  assert_failure
+}

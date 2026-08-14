@@ -285,10 +285,27 @@ plan::init::copy() { # copy <source> <destination> <reported path>
   fi
   plan::init::report wrote "$3"
   [ "$PLAN_INIT_DRY_RUN" -eq 1 ] && return 0
-  sed -e '/^# yaml-language-server:/d' \
-    -e "s#<GATE_VALIDATE>#$(plan::init::gate validate)#g" \
-    -e "s#<GATE_FIX>#$(plan::init::gate fix)#g" \
-    "$1" >"$2"
+  # awk rather than sed: a substitution value may carry any character, and every
+  # sed delimiter is one a shell command can contain. A replacement here is a
+  # literal, so nothing in it can be read as syntax.
+  awk -v validate="$(plan::init::gate validate)" \
+    -v fix="$(plan::init::gate fix)" \
+    -v epic="$(plan::init::gate_epic)" \
+    -v epic_json="$(plan::init::gate_epic_json)" '
+    function put(line, token, value,   at) {
+      while ((at = index(line, token)) > 0)
+        line = substr(line, 1, at - 1) value substr(line, at + length(token))
+      return line
+    }
+    /^# yaml-language-server:/ { next }
+    {
+      $0 = put($0, "<GATE_VALIDATE>", validate)
+      $0 = put($0, "<GATE_FIX>", fix)
+      $0 = put($0, "<GATE_EPIC>", epic)
+      $0 = put($0, "<GATE_EPIC_JSON>", epic_json)
+      print
+    }
+  ' "$1" >"$2"
 }
 
 # The gate commands, named by what this build ships rather than by what the
@@ -304,6 +321,25 @@ plan::init::gate() { # gate <validate|fix>
     printf 'plan %s %s\n' "$1" "$zone"
   else
     printf '(no %s verb in this build)\n' "$1"
+  fi
+}
+
+# The epic verbs, named the same way and for the same reason: a document already
+# in somebody else's repository must never name a command their build lacks.
+plan::init::gate_epic() {
+  if plan::loader::has epic; then
+    printf 'plan epic <epic-id> %s\n' "$PLAN_INIT_PLAN_DIR"
+  else
+    printf '(no epic verb in this build)\n'
+  fi
+}
+
+plan::init::gate_epic_json() {
+  if plan::loader::has epic; then
+    printf 'plan epic <epic-id> --json %s   # parse it\nplan epic <epic-id> --write %s  # land it as a file' \
+      "$PLAN_INIT_PLAN_DIR" "$PLAN_INIT_PLAN_DIR"
+  else
+    printf '(no epic verb in this build)'
   fi
 }
 

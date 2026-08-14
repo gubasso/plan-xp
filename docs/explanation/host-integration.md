@@ -59,6 +59,12 @@ a plan-xp checkout, and the gate commands substituted from what the installed bu
 agent working in the host has the rules and not only the record. Under create-only, a project that
 writes its own is left alone.
 
+What it teaches is bounded the same way as everything else here: how to plan with the record and how
+to execute from it, and nothing about the host's code, tests, commits, or review process. The epic
+loop is in that scope because both halves are operations on the zone — a planning session writes an
+epic and the stories serving it, and an execution session names that epic, takes one eligible entry,
+and asks again once it closes.
+
 That rule is what bounds the one assumption above to a directory. A host's agent file and its
 `.pre-commit-config.yaml` are read at most, and what belongs in them is printed for a person to
 place. `--markdownlint` writes into `.markdownlint/` on request, under the same create-only rule, and
