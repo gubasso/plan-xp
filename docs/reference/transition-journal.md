@@ -50,14 +50,22 @@ the history, and no line is ever rewritten.
 | an event dated after now                                | failure |
 | a journal whose id sits in no lane                      | failure |
 | an event older than the line above it                   | warning |
-| a last event naming a lane other than the entry's       | warning |
+| a last event naming a lane other than the entry's       | failure |
+| a closed entry whose last event does not name `closed`  | failure |
+| a closing event dated other than the `closed` field     | failure |
 
 A future instant is a failure because a clock that is wrong or a value that was invented makes every
 measure derived from the journal wrong. Order is a warning because a person reading two adjacent
 lines can repair it and nothing downstream breaks meanwhile.
 
-The last check is the one that spans the two halves of the record, and it is what makes the lane
-files and the journal one record rather than two stores.
+The last three span both halves of the record, and they are what make the lane files and the journal
+one record rather than two stores. The tool cannot know which side of a disagreement is the truth —
+the entry may have been moved by hand, or the event may name the wrong lane — so the diagnostic
+states both and offers the two repairs rather than picking one.
+
+An entry with no journal is held to none of it. That is the whole grandfathering rule: a journal or
+nothing, with no state in between, which is what lets a record written before the journal existed
+keep passing.
 
 ## What no gate catches
 
@@ -65,7 +73,10 @@ files and the journal one record rather than two stores.
   [ADR-0022](../decisions/ADR-0022-a-lane-transition-is-a-recorded-event.md) treats git as a witness
   rather than a source.
 - Whether an entry with no journal never moved, or moved before the journal existed. Both look the
-  same on disk, and the second is why the lane disagreement is a warning today.
+  same on disk, and that is the price of the grandfathering rule.
+- Deleting a journal file, which returns its entry to grandfathered and cannot be told from an entry
+  that never moved. It is visible in a diff, which makes it a review responsibility rather than a
+  gap nobody can see.
 - Any of it by schema. A JSON Schema would need a JSON parser to validate what it describes, and that
   is the dependency the whole format avoids. The cost is that an editor gives no instant feedback on
   a journal line.

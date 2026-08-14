@@ -58,9 +58,9 @@ ids and exits 0.
 never read back. A missing, stale, or corrupt cache changes no verb's answer and fails no check.
 
 The journal's checks are in [Transition journal](./transition-journal.md), which names the class each
-belongs to. Two of them are warnings rather than failures: an out-of-order pair, which a person
-repairs by reading two adjacent lines, and a last event disagreeing with the entry's lane, which a
-record written before the journal existed cannot help.
+belongs to. One is a warning rather than a failure: an out-of-order pair, which a person repairs by
+reading two adjacent lines and which breaks nothing downstream meanwhile. The disagreement between an
+entry's lane and its last event is a failure, and an entry with no journal is held to none of it.
 
 `plan move` is the third verb that writes, and the only one that writes to a record a person
 maintains. Its preflight runs entire before any byte: a refused move leaves every file byte-identical,

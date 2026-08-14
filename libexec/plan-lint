@@ -372,12 +372,26 @@ if [ -d "$JOURNAL_DIR" ]; then
       previous="$at"
     done < <(plan::record::journal_events "$PLAN_DIR" "$id")
 
-    # The one check spanning the two halves. It is a warning here and a failure
-    # later: a record written before the journal existed has to be able to pass
-    # while the writer that maintains it is still being built.
+    # The invariant that makes the lane files and the journal one record rather
+    # than two stores. The tool cannot know which side is the truth — the entry
+    # may have been moved by hand, or the event may name the wrong lane — so the
+    # diagnostic states both and offers the two repairs.
     last="${JOURNAL_LAST_OF[$id]:-}"
-    [ -z "$last" ] || [ "$last" = "${LANE_OF[$id]}" ] \
-      || warn "$loc_file" "last event says '$last' but $id sits in ${LANE_OF[$id]}.yml"
+    if [ -n "$last" ] && [ "$last" != "${LANE_OF[$id]}" ]; then
+      fail "$loc_file" \
+        "last event says '$last' but $id sits in ${LANE_OF[$id]}.yml; either move the entry to $last or append the event that took it to ${LANE_OF[$id]}"
+    fi
+
+    # A closed entry with a journal closed on a day, and the two halves say the
+    # same day or the record cannot say when it closed.
+    if [ -n "$last" ] && plan::record::is_closed "$id"; then
+      [ "$last" = closed ] \
+        || fail "$loc_file" "$id is in closed.yml but its last event says '$last'"
+      event_day="$(awk -F'\t' 'END {print substr($1, 1, 10)}' "$loc_file")"
+      [ -z "${CLOSED_OF[$id]:-}" ] || [ "$event_day" = "${CLOSED_OF[$id]}" ] \
+        || fail "$loc_file" \
+          "the closing event is dated $event_day but $id records closed: ${CLOSED_OF[$id]}"
+    fi
   done < <(plan::record::journal_ids "$PLAN_DIR")
 fi
 

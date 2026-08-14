@@ -75,7 +75,9 @@ journal() { # journal <id> <"at from to">...
 }
 
 @test "plan_journal::monotonic: an out-of-order event warns and does not gate" {
-  journal 004 '2026-08-13T09:00:00Z todo doing' '2026-08-12T09:00:00Z doing review'
+  # The last event names the lane 004 sits in, so the only thing this journal is
+  # wrong about is the order — which is what makes the case about the order.
+  journal 004 '2026-08-13T09:00:00Z review doing' '2026-08-12T09:00:00Z review doing'
   run check "$ZONE"
   # A person repairs this by reading two adjacent lines, and nothing downstream
   # breaks meanwhile, so it never reaches an exit code.
@@ -98,14 +100,57 @@ journal() { # journal <id> <"at from to">...
   assert_output --partial 'journal for 777, which is in no lane'
 }
 
-@test "plan_journal::lane_disagreement_warns: a last event naming another lane warns here" {
+@test "plan_journal::lane_disagreement_fails: a last event naming another lane is a failure" {
   # 004 sits in doing in the fixture. This journal says it ended in review.
   journal 004 '2026-08-11T09:00:00Z todo doing' '2026-08-12T10:00:00Z doing review'
   run check "$ZONE"
+  assert_failure
   assert_output --partial "last event says 'review' but 004 sits in doing.yml"
-  # A warning today and a failure once the writer exists: a record written
-  # before the journal did has to be able to pass in between.
+  # The tool cannot know which side is the truth, so it offers both repairs
+  # rather than picking one and being wrong half the time.
+  assert_output --partial 'either move the entry to review'
+  assert_output --partial 'append the event'
+}
+
+# The grandfathering rule, which is what lets this project's own closed entries
+# and every already-adopted record survive the commit that turned the gate on.
+# An entry with a journal is held to it, an entry without one is not, and there
+# is nothing in between.
+@test "plan_journal::grandfathered: an entry with no journal is held to nothing" {
+  journal 004 '2026-08-11T09:00:00Z todo doing'
+  run check "$ZONE"
   assert_success
+
+  # Every other entry in the fixture has no journal, and the gate that just
+  # judged 004 says nothing about any of them.
+  refute_output --partial '006'
+  refute_output --partial '009'
+}
+
+@test "plan_journal::closed_entry_last_event_names_closed" {
+  # 002 is closed in the fixture. A journal that stops short of closed says the
+  # entry is somewhere it is not.
+  journal 002 '2026-08-11T09:00:00Z todo doing' '2026-08-12T10:00:00Z doing review'
+  run check "$ZONE"
+  assert_failure
+  assert_output --partial "002 is in closed.yml but its last event says 'review'"
+}
+
+@test "plan_journal::closing_dates_agree: the closing event and the closed field name one day" {
+  local field
+  field="$(awk '/id: "002"/{grab=1} grab && /closed:/{gsub(/[^0-9-]/, ""); print; exit}' \
+    "$ZONE/lanes/closed.yml")"
+
+  journal 002 "${field}T09:00:00Z review closed"
+  run check "$ZONE"
+  assert_success
+
+  # And a day apart is a record that cannot say when the entry closed.
+  journal 002 '2026-01-01T09:00:00Z review closed'
+  run check "$ZONE"
+  assert_failure
+  assert_output --partial 'the closing event is dated 2026-01-01'
+  assert_output --partial "records closed: $field"
 }
 
 @test "plan_journal::lane_agreement_is_quiet: a last event naming the entry's lane says nothing" {

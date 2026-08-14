@@ -58,18 +58,25 @@ silently.
 ## Two halves of one record
 
 The lane files stay authoritative for current state and stay the reviewable diff. The journal is
-authoritative for transitions. Neither is derived from the other, so a check holds them in agreement:
-an entry's last event must name the lane it sits in.
+authoritative for transitions. Neither is derived from the other, so the gate holds them in
+agreement: an entry's last event names the lane it sits in, and a closed entry's closing event
+carries the date the entry records.
 
-That check is what makes the pair one record rather than two stores. Without it, the journal is a
+The rule is a journal or nothing. An entry with a journal is held to it entirely; an entry without
+one is held to none of it. Nothing sits in between, which is what lets a record written before the
+journal existed keep passing rather than needing dates nobody can honestly supply.
+
+Those checks are what make the pair one record rather than two stores. Without them, the journal is a
 second place the same fact lives — which is exactly what
 [the charter](../plan/charter.md) forbids.
 
 ## Unresolved
 
-- The lane disagreement is a warning, not a failure. A record written before the journal existed has
-  to be able to pass while the writer that maintains it is still being built, and promoting the check
-  is [a story](../plan/stories/027-the-gate-requires-an-event.md).
+- Deleting a journal returns its entry to grandfathered, and no gate can tell that from an entry that
+  never moved. It is visible in a diff and is a review responsibility, which is the honest limit of
+  what a record check can claim.
+- Nothing proves the verb was used. A hand-appended event and a scripted one produce a record the
+  gate accepts, and that is correct: the invariant is about the record, not about the keystrokes.
 - Nothing reads the journal for a measure yet. The format is here and the checks run, but age, dwell,
   and rework are [a story](../plan/stories/013-plan-flow.md).
 - A journal cannot be schema-validated, so an editor gives no feedback on a line as it is typed. The
