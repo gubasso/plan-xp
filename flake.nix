@@ -113,7 +113,9 @@
           check-jsonschema --check-metaschema \
             share/schema/plan-lane.schema.json \
             share/schema/plan-config.schema.json \
-            share/schema/plan-epic.schema.json
+            share/schema/plan-epic.schema.json \
+            share/schema/plan-epics.schema.json \
+            share/schema/plan-epic-list.schema.json
           check-jsonschema --schemafile share/schema/plan-lane.schema.json \
             share/example/docs/plan/lanes/*.yml docs/plan/lanes/*.yml
           check-jsonschema --schemafile share/schema/plan-config.schema.json \

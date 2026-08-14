@@ -202,3 +202,11 @@ stories:
     summary: "Ships the optional companion: the decision that the program speaks git and never the operator's version control, the method document's section, and the guide carrying colocation, the hook hazard, and the session rules."
     needs: ["053", "054"]
     epic: "046"
+
+  - id: "056"
+    slug: the-transitions-the-verb-refuses
+    type: story
+    points: 2
+    summary: "States what the method says about every change to an entry that is not a lane move — reopening first among them — so a caller meets a decision rather than a refusal nobody wrote down."
+    needs: ["027"]
+    epic: "022"

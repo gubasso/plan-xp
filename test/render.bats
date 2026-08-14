@@ -100,3 +100,33 @@ render() { # render <function> <args...> ; data on stdin
   assert_success
   assert_output '▀▀▀'
 }
+
+# The escaper the two JSON payloads are concatenated through. No legal record
+# reaches it with a character to escape — the schema constrains every slug and
+# id, and `plan_dir` to the same alphabet — so it is asked directly here. A
+# function nothing can reach through a fixture is still a function two shipped
+# formats depend on being right.
+@test "render::json_escape: the six characters JSON cannot carry raw come back escaped" {
+  run render plan::render::json_escape 'a"b\c'
+  assert_success
+  assert_output 'a\"b\\c'
+
+  # Backslash first, or the escape this function just added would itself be
+  # escaped by the pass after it and one backslash would become three.
+  run render plan::render::json_escape '\"'
+  assert_success
+  assert_output '\\\"'
+
+  run render plan::render::json_escape "$(printf 'a\tb')"
+  assert_success
+  assert_output 'a\tb'
+}
+
+@test "render::json_escape_round_trips: the escaped value parses back to the original" {
+  local value='a"b\c	d'
+  run bash -c "source '$LIB'
+    printf '{\"v\": \"%s\"}' \"\$(plan::render::json_escape '$value')\" \
+      | python3 -c 'import json,sys; sys.stdout.write(json.load(sys.stdin)[\"v\"])'"
+  assert_success
+  assert_output "$value"
+}

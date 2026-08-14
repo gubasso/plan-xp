@@ -74,6 +74,32 @@ journal() { # journal <id> <"at from to">...
   done
 }
 
+@test "plan_journal::timestamp_values: an instant shaped right but naming no moment fails" {
+  local form
+  # Each of these has the canonical shape and names a moment no clock produced.
+  # Shape alone would take all of them, and the record would then be ordered by
+  # a date that never happened — lexically, so the wrong order would look right.
+  for form in '2026-13-01T09:00:00Z' '2026-00-01T09:00:00Z' '2026-08-32T09:00:00Z' \
+    '2026-08-00T09:00:00Z' '2026-02-30T09:00:00Z' '2025-02-29T09:00:00Z' \
+    '2026-08-13T24:00:00Z' '2026-08-13T09:60:00Z' '2026-08-13T09:00:61Z'; do
+    journal 004 "$form todo doing"
+    run check "$ZONE"
+    assert_failure
+    assert_output --partial "timestamp '$form' is not RFC 3339"
+  done
+}
+
+@test "plan_journal::timestamp_edges: the moments a range check must still admit" {
+  local form
+  # A leap day, a leap second, and the two ends of a day. Rejecting any of these
+  # would turn a correct clock's output into a gate failure.
+  for form in '2024-02-29T00:00:00Z' '2026-06-30T23:59:60Z' '2026-08-13T23:59:59Z'; do
+    journal 004 "$form todo doing"
+    run check "$ZONE"
+    assert_success
+  done
+}
+
 @test "plan_journal::monotonic: an out-of-order event warns and does not gate" {
   # The last event names the lane 004 sits in, so the only thing this journal is
   # wrong about is the order — which is what makes the case about the order.

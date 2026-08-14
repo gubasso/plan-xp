@@ -130,9 +130,21 @@ plan::move::preflight() {
   [ "${LANE_OF[$PLAN_MOVE_ID]}" != "$PLAN_MOVE_TO" ] || plan::helpers::die -c 2 \
     "move: $PLAN_MOVE_ID is already in $PLAN_MOVE_TO"
 
+  plan::move::check_reopen
   plan::move::check_closing_flags
   plan::move::check_work_lane
   plan::move::check_commit
+}
+
+# Reopening is a transition this verb does not perform. The terminal fields would
+# travel into a lane whose schema forbids them, and stripping them would discard
+# a close date while the journal still holds the closing event — so the two halves
+# would disagree about a close that no longer exists. What reopening should mean
+# has no recorded shape yet, and inventing one here would answer it by accident.
+plan::move::check_reopen() {
+  [ "${LANE_OF[$PLAN_MOVE_ID]}" = closed ] || return 0
+  plan::helpers::die -c 2 \
+    "move: $PLAN_MOVE_ID is closed, and reopening is not a transition this verb performs"
 }
 
 plan::move::check_closing_flags() {
@@ -140,7 +152,12 @@ plan::move::check_closing_flags() {
     [ -n "$PLAN_MOVE_OUTCOME" ] || plan::helpers::die -c 2 \
       "move: --to closed needs --outcome (done, cut, or reshaped)"
     case "$PLAN_MOVE_OUTCOME" in
-      done | cut) ;;
+      done | cut)
+        # The schema forbids the field unless the outcome is reshaped, so
+        # accepting it here would write an entry the schema rejects.
+        [ -z "$PLAN_MOVE_SUCCEEDED_BY" ] || plan::helpers::die -c 2 \
+          "move: --succeeded-by belongs to --outcome reshaped, not to $PLAN_MOVE_OUTCOME"
+        ;;
       reshaped)
         [ -n "$PLAN_MOVE_SUCCEEDED_BY" ] || plan::helpers::die -c 2 \
           "move: --outcome reshaped needs --succeeded-by <id>"
@@ -207,13 +224,22 @@ plan::move::perform() {
     return 0
   }
 
+  # Every byte this transition writes is prepared before any of it is installed,
+  # so a failure while preparing leaves the record exactly as it was.
   plan::move::relocate "$lanes/$from.yml" "$lanes/$PLAN_MOVE_TO.yml"
-  plan::move::append_event "$from"
+  plan::move::prepare_event "$from"
+  plan::move::install_lanes "$lanes/$from.yml" "$lanes/$PLAN_MOVE_TO.yml"
+  plan::move::install_event
 
   # Last, and through the same repair every other caller reaches, so the
-  # guarantees it carries are unchanged by being invoked from here.
-  "$PLAN_XP_LIBEXEC_ROOT/plan-lint" --rank-fix "$PLAN_ZONE_DIR" >/dev/null 2>&1 || true
-  plan::move::report "$rel/lanes" "ranking repaired"
+  # guarantees it carries are unchanged by being invoked from here. A repair that
+  # fails is reported: saying "ranking repaired" regardless would tell a reader
+  # the one thing they cannot check by eye.
+  if "$PLAN_XP_LIBEXEC_ROOT/plan-lint" --rank-fix "$PLAN_ZONE_DIR" >/dev/null 2>&1; then
+    plan::move::report "$rel/lanes" "ranking repaired"
+  else
+    plan::helpers::warn "move: the transition landed but the rank repair did not run cleanly; run plan validate"
+  fi
 
   plan::move::commit "$from"
 }
@@ -222,14 +248,18 @@ plan::move::report() { # report <path> <what>
   printf '%-42s %s\n' "$1" "$2"
 }
 
-# The block leaves one file and arrives in the other, line for line. Closing adds
-# the two terminal fields at the end of the block, which is where a reader of the
-# diff expects them and where the schema puts them.
+# Both lane files are built whole, in temporaries, before either replaces the
+# file it derives from. The header's claim is that the whole transition happens
+# or none of it does, and an order that rewrote the source first would delete the
+# entry outright if anything after it failed — which is worse than not moving.
+#
+# The block travels line for line and no YAML is re-serialised, so a comment, a
+# `note`, and a blank line survive. Closing adds the terminal fields at the end
+# of the block, which is where the schema puts them and where a reader of the
+# diff expects them.
 plan::move::relocate() { # relocate <source file> <destination file>
-  local source="$1" destination="$2" line current="" block="" tmp
+  local source="$1" destination="$2" line current="" block=""
   local -a kept=()
-  # The blank line before an entry is that entry's separator, not the previous
-  # one's trailer, so it travels with the block rather than being left behind.
 
   while IFS= read -r line || [ -n "$line" ]; do
     if [[ $line =~ ^[[:space:]]*-[[:space:]]+id:[[:space:]]*[\"\']?([0-9]{3}) ]]; then
@@ -242,27 +272,6 @@ plan::move::relocate() { # relocate <source file> <destination file>
     fi
   done <"$source"
 
-  # A lane the last entry just left declares an empty sequence, not a bare key:
-  # `stories:` with nothing under it parses as null, and the schema rejects it.
-  # The lane file's shape is fixed whether or not the lane holds anything.
-  local remaining=0 out
-  for line in ${kept[@]+"${kept[@]}"}; do
-    [[ $line =~ ^[[:space:]]*-[[:space:]]+id: ]] && remaining=1
-  done
-
-  tmp="$(mktemp "${source}.move.XXXXXX")"
-  PLAN_MOVE_TMP="$tmp"
-  for line in ${kept[@]+"${kept[@]}"}; do
-    out="$line"
-    [ "$remaining" -eq 1 ] || [ "$line" != 'stories:' ] || out='stories: []'
-    printf '%s\n' "$out"
-  done >"$tmp"
-  # A trailing blank line the departing block left behind is not content, and
-  # keeping it would grow the file by one line on every move out.
-  while [ -s "$tmp" ] && [ -z "$(tail -n 1 "$tmp")" ]; do truncate -s -1 "$tmp"; done
-  mv "$tmp" "$source"
-  PLAN_MOVE_TMP=""
-
   if [ "$PLAN_MOVE_TO" = closed ]; then
     block="${block%$'\n'}"$'\n'
     block+="    outcome: $PLAN_MOVE_OUTCOME"$'\n'
@@ -271,38 +280,87 @@ plan::move::relocate() { # relocate <source file> <destination file>
       || block+="    succeeded_by: \"$PLAN_MOVE_SUCCEEDED_BY\""$'\n'
   fi
 
+  # A lane the last entry just left declares an empty sequence, not a bare key:
+  # `stories:` with nothing under it parses as null, and the schema rejects it.
+  # The lane file's shape is fixed whether or not the lane holds anything.
+  local remaining=0 out
+  for line in ${kept[@]+"${kept[@]}"}; do
+    [[ $line =~ ^[[:space:]]*-[[:space:]]+id: ]] && remaining=1
+  done
+
+  PLAN_MOVE_TMP_SOURCE="$(mktemp "${source}.move.XXXXXX")"
+  for line in ${kept[@]+"${kept[@]}"}; do
+    out="$line"
+    [ "$remaining" -eq 1 ] || [ "$line" != 'stories:' ] || out='stories: []'
+    printf '%s\n' "$out"
+  done >"$PLAN_MOVE_TMP_SOURCE"
+  # A trailing blank line the departing block left behind is not content, and
+  # keeping it would grow the file by one line on every move out.
+  while [ -s "$PLAN_MOVE_TMP_SOURCE" ] \
+    && [ -z "$(tail -n 1 "$PLAN_MOVE_TMP_SOURCE")" ]; do
+    truncate -s -1 "$PLAN_MOVE_TMP_SOURCE"
+  done
+
   # closed.yml is an append-only log ordered by close date, so a new entry goes
   # at the end; every other lane is ranked, and the repair settles the position.
   # The blank line before the block is the separator every other entry carries.
   local target_had_entries=0
   grep -q '^[[:space:]]*-[[:space:]]\+id:' "$destination" && target_had_entries=1
-  [ "$target_had_entries" -eq 0 ] || printf '\n' >>"$destination"
-  if [ "$target_had_entries" -eq 0 ]; then
+
+  PLAN_MOVE_TMP_DEST="$(mktemp "${destination}.move.XXXXXX")"
+  if [ "$target_had_entries" -eq 1 ]; then
+    cat "$destination" >"$PLAN_MOVE_TMP_DEST"
+    printf '\n' >>"$PLAN_MOVE_TMP_DEST"
+  else
     # The destination was empty, so its `stories: []` becomes a real sequence.
-    tmp="$(mktemp "${destination}.move.XXXXXX")"
-    PLAN_MOVE_TMP="$tmp"
-    sed 's/^stories: \[\]$/stories:/' "$destination" >"$tmp"
-    printf '\n' >>"$tmp"
-    mv "$tmp" "$destination"
-    PLAN_MOVE_TMP=""
+    sed 's/^stories: \[\]$/stories:/' "$destination" >"$PLAN_MOVE_TMP_DEST"
+    printf '\n' >>"$PLAN_MOVE_TMP_DEST"
   fi
-  printf '%s' "$block" >>"$destination"
+  printf '%s' "$block" >>"$PLAN_MOVE_TMP_DEST"
 }
 
-# The event, appended. The file is created on an entry's first transition, which
-# is why an entry that never moved has no file rather than an empty one.
-plan::move::append_event() { # append_event <from lane>
+# The two files, put in place once both are complete. A rename cannot half
+# happen, so the only window left is between the two — and both files exist and
+# are well-formed throughout it, which is what a lane rewritten in place could
+# not promise.
+plan::move::install_lanes() { # install_lanes <source file> <destination file>
+  mv "$PLAN_MOVE_TMP_SOURCE" "$1"
+  PLAN_MOVE_TMP_SOURCE=""
+  mv "$PLAN_MOVE_TMP_DEST" "$2"
+  PLAN_MOVE_TMP_DEST=""
+}
+
+# The directory and the line, both readied before either lane file is replaced.
+# mkdir is the step that can fail on a journal path that is not a directory, and
+# discovering that after both lanes were rewritten is exactly the half-move this
+# ordering exists to prevent.
+PLAN_MOVE_EVENT=""
+plan::move::prepare_event() { # prepare_event <from lane>
   local dir="$PLAN_ZONE_DIR/journal"
-  mkdir -p "$dir"
-  printf '%s\t%s\t%s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$PLAN_MOVE_TO" \
-    >>"$dir/$PLAN_MOVE_ID.tsv"
+  mkdir -p "$dir" || plan::helpers::die \
+    "move: cannot create $dir; the record was not changed"
+  [ -w "$dir" ] || plan::helpers::die \
+    "move: $dir is not writable; the record was not changed"
+  PLAN_MOVE_EVENT="$(printf '%s\t%s\t%s' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$PLAN_MOVE_TO")"
 }
 
-PLAN_MOVE_TMP=""
+# The file is created on an entry's first transition, which is why an entry that
+# never moved has no file rather than an empty one.
+plan::move::install_event() {
+  printf '%s\n' "$PLAN_MOVE_EVENT" \
+    >>"$PLAN_ZONE_DIR/journal/$PLAN_MOVE_ID.tsv"
+}
+
+# Whatever is still unplaced when the shell leaves. A temporary that reached its
+# destination has already been cleared, so this removes only work in progress.
+PLAN_MOVE_TMP_SOURCE=""
+PLAN_MOVE_TMP_DEST=""
 plan::move::drop_tmp() {
-  [ -z "$PLAN_MOVE_TMP" ] || rm -f -- "$PLAN_MOVE_TMP"
-  PLAN_MOVE_TMP=""
+  [ -z "$PLAN_MOVE_TMP_SOURCE" ] || rm -f -- "$PLAN_MOVE_TMP_SOURCE"
+  [ -z "$PLAN_MOVE_TMP_DEST" ] || rm -f -- "$PLAN_MOVE_TMP_DEST"
+  PLAN_MOVE_TMP_SOURCE=""
+  PLAN_MOVE_TMP_DEST=""
 }
 trap plan::move::drop_tmp EXIT INT TERM
 
@@ -344,8 +402,11 @@ plan::move::check_commit() {
       "move: a $state is in progress; finish it before moving an entry"
   done
 
-  # Staged changes already sitting on the paths this transition will write would
-  # ride along in a commit whose message describes only the transition.
+  # Edits already sitting on the paths this transition will write would ride
+  # along in a commit whose message describes only the transition. `git add`
+  # records the whole file rather than this run's hunks, so an unstaged edit is
+  # as absorbable as a staged one and both are refused before anything is
+  # written.
   local path
   for path in "$(plan::move::rel "lanes/${LANE_OF[$PLAN_MOVE_ID]}.yml")" \
     "$(plan::move::rel "lanes/$PLAN_MOVE_TO.yml")" \
@@ -353,6 +414,9 @@ plan::move::check_commit() {
     git -C "$PLAN_PROJECT_ROOT" diff --cached --quiet -- "$path" 2>/dev/null \
       || plan::helpers::die \
         "move: $path already has staged changes; commit or unstage them first"
+    git -C "$PLAN_PROJECT_ROOT" diff --quiet -- "$path" 2>/dev/null \
+      || plan::helpers::die \
+        "move: $path already has unstaged changes; commit or discard them first"
   done
 }
 

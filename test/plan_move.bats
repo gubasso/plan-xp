@@ -108,6 +108,15 @@ EOF
   assert_output --partial '--succeeded-by'
 }
 
+@test "plan_move::a_successor_belongs_to_reshaped: done with a successor exits 2" {
+  # The lane schema forbids the field unless the outcome is reshaped, so a run
+  # that accepted it here would write an entry no schema runner would take.
+  run move 003 --to closed --outcome done --succeeded-by 013
+  assert_failure 2
+  assert_output --partial '--succeeded-by belongs to --outcome reshaped'
+  refute grep -q 'succeeded_by' "$ZONE/lanes/closed.yml"
+}
+
 @test "plan_move::close_dates_agree: the closed field and the event carry the same date" {
   move 003 --to closed --outcome done > /dev/null
 
@@ -297,6 +306,24 @@ git_zone() { # git_zone [<commit type> <scope>] -> <project root>
   assert_file_not_exist "$root/docs/plan/journal/013.tsv"
 }
 
+@test "plan_move_commit::refuses_unstaged_changes_on_a_path_it_will_write" {
+  local root before
+  root="$(git_zone docs plan)"
+
+  # Unstaged rather than staged, and `git add <path>` records the whole file,
+  # so this edit would land in the transition's commit without ever having been
+  # staged by the person who made it.
+  printf '\n# an edit nobody described\n' >> "$root/docs/plan/lanes/todo.yml"
+  before="$(git -C "$root" rev-parse HEAD)"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_failure
+  assert_output --partial 'already has unstaged changes'
+
+  assert_equal "$(git -C "$root" rev-parse HEAD)" "$before"
+  assert_file_not_exist "$root/docs/plan/journal/013.tsv"
+}
+
 @test "plan_move_commit::refuses_a_merge_in_progress" {
   local root
   root="$(git_zone docs plan)"
@@ -363,4 +390,61 @@ git_zone() { # git_zone [<commit type> <scope>] -> <project root>
   # The schema says the same thing; saying it here means a project without a
   # schema runner is refused rather than given a message with an empty scope.
   assert_file_not_exist "$root/docs/plan/journal/013.tsv"
+}
+
+# The claim in the file header is that the whole transition happens or none of
+# it does. The dangerous shape is a failure *between* two writes, which no
+# preflight can rule out — so the writes are prepared whole and installed last,
+# and this case drives the one failure that reaches that window.
+@test "plan_move::a_failure_between_writes_leaves_the_record_whole" {
+  local before
+  # A journal path that is a regular file: mkdir fails, and it fails at the one
+  # moment both lane files would already have been rewritten under the old order.
+  printf 'not a directory\n' > "$ZONE/journal"
+  before="$(snapshot)"
+
+  run move 013 --to todo
+  assert_failure
+  assert_output --partial 'the record was not changed'
+
+  # Not merely "the entry is somewhere" — every byte is where it was.
+  assert_equal "$(snapshot)" "$before"
+  run grep -c 'id: "013"' "$ZONE/lanes/backlog.yml"
+  assert_output 1
+}
+
+@test "plan_move::refuses_a_record_that_does_not_validate" {
+  local before
+  # An id in two lanes at once. Moving inside a record that already fails would
+  # produce a second defect a reader could not tell from the first, so the
+  # preflight validates before anything else — which also means the rank repair
+  # after the move is only ever reached from a record that was coherent.
+  cat >> "$ZONE/lanes/doing.yml" << 'EOF'
+
+  - id: "013"
+    slug: oauth-hardening
+    type: story
+    points: 3
+    summary: "A duplicate entry, present so the record fails to validate and the move must refuse before it writes."
+    needs: []
+EOF
+  before="$(snapshot)"
+
+  run move 006 --to backlog
+  assert_failure
+  assert_output --partial 'does not validate as it stands'
+  assert_equal "$(snapshot)" "$before"
+}
+
+@test "plan_move::refuses_to_reopen_a_closed_entry" {
+  local before
+  before="$(snapshot)"
+
+  # The terminal fields would travel into a lane whose schema forbids them, and
+  # stripping them would discard a close date the journal still records. What
+  # reopening means is not decided, and this verb does not decide it by accident.
+  run move 002 --to todo
+  assert_failure 2
+  assert_output --partial 'reopening is not a transition this verb performs'
+  assert_equal "$(snapshot)" "$before"
 }

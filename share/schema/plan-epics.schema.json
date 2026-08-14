@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan epic rollup",
+  "description": "Every epic a record holds, with what it has delivered against what it promised. Derived on every call and stored nowhere, so a payload that disagrees with the record is stale rather than authoritative. It names no members: what serves one epic is the single-epic resolution's answer, described by plan-epic.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["epics"],
+  "properties": {
+    "epics": {
+      "description": "One entry per document under epics/, in id order. An epic no entry has joined appears at zero rather than being omitted.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/epic" }
+    }
+  },
+  "$defs": {
+    "epic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "slug", "closed_points", "total_points", "open", "closed_out"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9]{3}$",
+          "description": "Three digits, shared across stories and epics so one id names one thing."
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "closed_points": {
+          "description": "Points delivered. `done` delivers; `cut` contributes nothing; `reshaped` delivers through its successor. One implementation computes this and the single-epic payload's identical field.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_points": {
+          "description": "Points across every member, including a `cut` member — the total is what was promised.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "open": {
+          "description": "Members not yet in closed.yml.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "closed_out": {
+          "description": "True when nothing remains open. Deliberately not a claim that the epic is done: an epic can close every member and still have delivered less than it promised, which the two point counts show and this field does not. Nothing derives a retirement decision from it, because no threshold a tool picks is one anybody agreed to.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

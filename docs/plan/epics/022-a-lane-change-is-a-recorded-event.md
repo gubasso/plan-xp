@@ -98,4 +98,6 @@ outside evidence behind all of it are readable in this repository with no networ
 
 ## Revisions
 
-None.
+- 2026-08-14: the operations that are not lane moves were pulled into this end state when `move`
+  refused to reopen a closed entry and no document said whether that was unsupported or forbidden. A
+  verb that performs transitions owes a reader the boundary of what it will not do.

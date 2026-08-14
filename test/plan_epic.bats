@@ -279,15 +279,9 @@ EOF
   assert_failure
 }
 
-@test "plan_epic_json::escaping: a slug carrying no escape still round-trips the structure" {
+@test "plan_epic_json::parses: the payload a legal record produces is JSON a parser takes" {
   local zone
-  zone="$(plan_zone todo=010:3:001)"
-  # The record constrains slugs and ids, so the escapable characters reach the
-  # payload through the path. Prove the writer emits parseable JSON for a name a
-  # naive concatenation would break.
-  mv "$zone/stories/010-entry-010.md" "$zone/stories/010-entry-010.md.bak"
-  printf '# 010 — Entry\n' > "$zone/stories/010-entry-010.md"
-  rm "$zone/stories/010-entry-010.md.bak"
+  zone="$(plan_zone todo=010:3:001 todo=011:2:001:010 closed=012:5:001::done)"
 
   run bash -c "'$PLAN' epic 001 --json '$zone' | python3 -c 'import json,sys; json.load(sys.stdin)'"
   assert_success
@@ -361,9 +355,21 @@ EOF
   local zone
   zone="$(plan_zone todo=010:3:001 todo=011:3:002)"
 
-  run bash -c "'$PLAN' epic --json '$zone' | python3 -c 'import json,sys; print(\" \".join(e[\"id\"] for e in json.load(sys.stdin)))'"
+  "$PLAN" epic --json "$zone" > "$BATS_TEST_TMPDIR/listing.json"
+  # A listing is its own shape, and a shipped format owes a shipped schema — the
+  # obligation ADR-0027 puts on any verb that offers one, whether the payload is
+  # large or two fields wide.
+  run check-jsonschema --schemafile \
+    "$PROJECT_DIR/share/schema/plan-epic-list.schema.json" "$BATS_TEST_TMPDIR/listing.json"
+  assert_success
+
+  run bash -c "python3 -c 'import json,sys; print(\" \".join(e[\"id\"] for e in json.load(open(sys.argv[1]))))' '$BATS_TEST_TMPDIR/listing.json'"
   assert_success
   assert_output '001 002'
+
+  # And it is a listing, not the rollup: no points, no completion.
+  run bash -c "python3 -c 'import json,sys; print(sorted(json.load(open(sys.argv[1]))[0]))' '$BATS_TEST_TMPDIR/listing.json'"
+  assert_output "['id', 'slug']"
 }
 
 # --- the plan as a file ---
@@ -480,8 +486,11 @@ EOF
 @test "plan_epic_write::two_projects_do_not_collide" {
   local a b
   a="$(plan_zone todo=010:3:001)"
-  cp -R "$BATS_TEST_TMPDIR/project" "$BATS_TEST_TMPDIR/other"
-  b="$BATS_TEST_TMPDIR/other/docs/plan"
+  # Two checkouts of one project under different parents, which is the shape a
+  # basename cannot tell apart and the shape a machine actually holds.
+  mkdir -p "$BATS_TEST_TMPDIR/elsewhere"
+  cp -R "$BATS_TEST_TMPDIR/project" "$BATS_TEST_TMPDIR/elsewhere/project"
+  b="$BATS_TEST_TMPDIR/elsewhere/project/docs/plan"
 
   local pa pb
   pa="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$a")"

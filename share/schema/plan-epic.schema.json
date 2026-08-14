@@ -51,7 +51,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "slug": { "$ref": "#/$defs/slug" },
-        "type": { "enum": ["story", "spike", "chore", "bug"] },
+        "type": { "enum": ["story", "spike", "chore"] },
         "points": { "type": "integer", "minimum": 1, "maximum": 3 },
         "lane": { "enum": ["backlog", "todo", "doing", "review", "closed"] },
         "path": {

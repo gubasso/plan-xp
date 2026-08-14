@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Plan epic listing",
+  "description": "The epic ids a record holds, in id order, as `plan epic --json` emits them with no id named. It is a listing and not a rollup: it carries no points and no completion, because a bare invocation is a caller asking which epics exist rather than how they are going. The rollup is plan-epics.schema.json and the single-epic resolution is plan-epic.schema.json.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "slug"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9]{3}$",
+        "description": "Three digits, shared across stories and epics so one id names one thing."
+      },
+      "slug": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    }
+  }
+}

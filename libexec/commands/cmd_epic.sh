@@ -284,9 +284,19 @@ plan::epic::json() { # json <epic id>
 # required by no check, and absent from every commit. A contributor who never
 # produces one loses no capability, which is the test ADR-0028 argues against
 # the charter's second-store no-go.
+#
+# The directory name carries the project's basename and a digest of its whole
+# path. The basename alone names two projects the same the moment a machine
+# holds `~/work/a/service` and `~/work/b/service`, and one of them would then be
+# handed the other's rendering; the digest is what makes the name the project's
+# rather than the directory's. `cksum` is POSIX, so this asks for no tool the
+# base runtime does not already carry.
 plan::epic::cache_path() { # cache_path <epic id>
   local base="${XDG_CACHE_HOME:-$HOME/.cache}/plan-xp"
-  printf '%s/%s/epic-%s.json\n' "$base" "$(basename "$PLAN_PROJECT_ROOT")" "$1"
+  local digest
+  digest="$(printf '%s' "$PLAN_PROJECT_ROOT" | cksum | cut -d' ' -f1)"
+  printf '%s/%s-%s/epic-%s.json\n' \
+    "$base" "$(basename "$PLAN_PROJECT_ROOT")" "$digest" "$1"
 }
 
 plan::epic::write() { # write <epic id> <payload>

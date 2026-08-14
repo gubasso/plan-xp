@@ -19,14 +19,23 @@ The cross-file checks at [`libexec/plan-lint`](../../libexec/plan-lint) validate
 unique across five files, whether a story file exists for an entry, whether a dependency graph has a
 cycle, whether an order is legal.
 
-A third schema faces the other way.
-[`plan-epic.schema.json`](../../share/schema/plan-epic.schema.json) describes what `plan epic --json`
-emits rather than what a project writes: nothing validates a record against it, and a consumer
-validates a payload against it. Shipping it is what makes the format specified rather than described,
-which is the obligation [ADR-0027](../decisions/ADR-0027-a-machine-format-is-a-flag-on-the-verbs-that-have-structure.md)
-puts on any verb that offers one. `plan epics --json` shares that verb's arithmetic rather than its
-schema: the two payloads answer different questions and take their numbers from one implementation,
-which a case asserts directly.
+Three more face the other way. They describe what a verb emits rather than what a project writes:
+nothing validates a record against them, and a consumer validates a payload against them.
+
+| Schema                                                                        | Emitted by              |
+| ----------------------------------------------------------------------------- | ----------------------- |
+| [`plan-epic.schema.json`](../../share/schema/plan-epic.schema.json)           | `plan epic <id> --json` |
+| [`plan-epics.schema.json`](../../share/schema/plan-epics.schema.json)         | `plan epics --json`     |
+| [`plan-epic-list.schema.json`](../../share/schema/plan-epic-list.schema.json) | `plan epic --json`      |
+
+One per shape, including the two-field listing, because
+[ADR-0027](../decisions/ADR-0027-a-machine-format-is-a-flag-on-the-verbs-that-have-structure.md)
+obliges a verb offering a format to ship a schema for it, and a payload small enough to skip is a
+payload a consumer still has to guess at.
+
+The rollup and the single-epic plan take their arithmetic from one implementation rather than sharing
+a schema — they answer different questions — and a case asserts the two report identical numbers for
+one epic.
 
 The linter reads a second file kind too. A transition journal has no schema — validating one would
 need a JSON parser to read what the schema described, and that is the dependency the narrow subset

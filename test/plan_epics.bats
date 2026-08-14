@@ -156,18 +156,29 @@ epics() { # epics <zone>
   assert_equal "$rollup" '3 10 1'
 }
 
-@test "plan_epics_json::validates: the payload parses and carries the stated fields" {
+@test "plan_epics_json::validates: the payload validates against the shipped schema" {
   local zone
   zone="$(epic_zone 001 closed=010:3:done todo=011:2)"
 
-  run bash -c "'$PLAN' epics --json '$zone' | python3 -c '
-import json, sys
-d = json.load(sys.stdin)
-e = d[\"epics\"][0]
-assert set(e) == {\"id\", \"slug\", \"closed_points\", \"total_points\", \"open\", \"closed_out\"}, e
-print(e[\"id\"], e[\"closed_points\"], e[\"total_points\"], e[\"open\"], e[\"closed_out\"])'"
+  "$PLAN" epics --json "$zone" > "$BATS_TEST_TMPDIR/rollup.json"
+  run check-jsonschema --schemafile \
+    "$PROJECT_DIR/share/schema/plan-epics.schema.json" "$BATS_TEST_TMPDIR/rollup.json"
+  assert_success
+
+  run bash -c "python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))[\"epics\"][0]; print(e[\"id\"], e[\"closed_points\"], e[\"total_points\"], e[\"open\"], e[\"closed_out\"])' '$BATS_TEST_TMPDIR/rollup.json'"
   assert_success
   assert_output '001 3 5 1 False'
+}
+
+@test "plan_epics_json::schema_is_closed: the rollup schema rejects an additional property" {
+  local zone
+  zone="$(epic_zone 001 todo=010:3)"
+
+  "$PLAN" epics --json "$zone" \
+    | sed 's/"open":/"invented_field": 1, "open":/' > "$BATS_TEST_TMPDIR/extra.json"
+  run check-jsonschema --schemafile \
+    "$PROJECT_DIR/share/schema/plan-epics.schema.json" "$BATS_TEST_TMPDIR/extra.json"
+  assert_failure
 }
 
 @test "plan_epics_json::closed_out_is_derived_and_is_not_done" {

@@ -233,7 +233,7 @@ repos:
         name: plan schemas are valid JSON Schema 2020-12
         entry: check-jsonschema --check-metaschema
         language: system
-        files: '^share/schema/plan-(lane|config|epic)\.schema\.json$'
+        files: '^share/schema/plan-(lane|config|epic|epics|epic-list)\.schema\.json$'
         pass_filenames: true
 
       # pass_filenames: false — a schema edit invalidates every lane file, not
