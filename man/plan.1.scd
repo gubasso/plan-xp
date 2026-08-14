@@ -11,6 +11,7 @@ plan - work with a project's plan zone
 *plan validate* [<plan-dir>]++
 *plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
 	[--markdownlint] [--print-hooks] [--dry-run]++
+*plan epic* [<epic-id>] [<plan-dir>]++
 *plan epics* [<plan-dir>]++
 *plan fix* [--slots] [<plan-dir>]
 
@@ -92,6 +93,17 @@ record to judge.
 	naming whether the schema half ran; when the checker is absent that line
 	says so rather than passing silently. Exits 1 when either half rejects
 	the record.
+
+*epic* [<epic-id>] [<plan-dir>]
+	Resolve one epic into its execution plan: a header of points closed
+	over points total and the count still open, then the entries grouped
+	into _eligible now_ and _blocked_, each naming its type, points, lane,
+	and story document path. Membership is searched from the entries and the
+	order is the graph's under a filter, so the epic contributes selection
+	and nothing else. Prerequisites serving another epic or none are
+	included and marked, because a plan that hides an entry the work waits
+	on cannot be executed. With no id, lists the epic ids. An unknown id
+	exits 2.
 
 *epics* [<plan-dir>]
 	One row per document under _epics/_: the id, the slug, a bar of points

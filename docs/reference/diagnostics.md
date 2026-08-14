@@ -10,6 +10,7 @@ classes of thing they can say. Why the classes are split this way is
 plan validate [<plan-dir>]     # the checks and the schema half; writes nothing
 plan next [<plan-dir>]         # what to start, in one line; writes nothing
 plan epics [<plan-dir>]        # every end state and what remains; writes nothing
+plan epic <id> [<plan-dir>]    # one end state as an execution plan; writes nothing
 plan fix --slots [<plan-dir>]  # legal candidates per position; writes nothing
 plan fix [<plan-dir>]          # the one mode that writes
 ```
@@ -44,6 +45,10 @@ default, for the reason in [Config](./config.md); what a verb has instead is the
 on an empty `epics/` with no output at all. It judges no epic as stale: completion is derived, and
 whether a finished end state should be retired is a review question with no threshold a tool can
 pick.
+
+`plan epic` exits 2 on an id no document under `epics/` carries, naming the directory it searched: an
+unknown id is a bad invocation rather than a record that failed a check. A bare invocation lists the
+ids and exits 0.
 
 `plan init` is the other verb that writes, and it writes only paths it creates.
 

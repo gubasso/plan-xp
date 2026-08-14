@@ -84,7 +84,7 @@ directory the walk started from — the one fact that explains the result.
 
 ## What this build ships, and what it does not
 
-Seven verbs: `help`, `version`, `init`, `next`, `validate`, `fix`, and `epics`.
+Eight verbs: `help`, `version`, `init`, `next`, `validate`, `fix`, `epics`, and `epic`.
 
 `next` answers what to start, in one line of fields on stdout, and there is no flag for a machine
 format because the one format is already parseable. It is a head read: R1 makes the topmost entry of
@@ -109,6 +109,17 @@ rather than trusted. The full rule is
 total, and the count still open. Membership is searched from the entries, which is the one direction
 it runs, and completion is derived on every read. It reports no verdict on whether an epic should be
 retired, because no threshold a tool picks would be one anybody agreed to.
+
+`epic` resolves one end state into its execution plan: what serves it, what those entries wait on,
+what is startable now, and where each story document is. It answers about one epic and `epics`
+answers about all, which is why they coexist a letter apart —
+[ADR-0029](../decisions/ADR-0029-one-verb-resolves-one-epic-and-another-summarises-them-all.md), and
+each verb's `--help` names the other. A bare `plan epic` lists the ids rather than falling back to the
+rollup, so a mistyped name is a signpost and not a different report that looks plausible.
+
+The plan includes prerequisites that serve another epic or none, marked by what they serve. Filtering
+to members would produce a plan that cannot be executed, and this project's own record is the proof:
+`009` carries `epic: "001"` and is what `035` waits on.
 
 `plan help` names the unimplemented verbs under their own heading rather than staying silent about
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a

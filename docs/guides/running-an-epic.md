@@ -81,15 +81,22 @@ Four story headings are deliberately absent. An epic that grows `Acceptance`, `T
 Membership runs one way. The document names no members, and adding a list to it is the one edit to
 avoid: it is an index of the record and goes stale on the next entry that joins or leaves.
 
-To see one epic's members, search:
+To see one epic's members, ask:
 
 ```console
-$ grep -rn 'epic: "014"' docs/plan/lanes/
-docs/plan/lanes/backlog.yml:9:    epic: "014"
-docs/plan/lanes/closed.yml:8:    epic: "014"
+$ plan epic 014
+014  session-hardening   2/5 pts   1 open
+
+eligible now
+  013  story  3  todo  docs/plan/stories/013-oauth-hardening.md
 ```
 
-That search is always right. A list would only sometimes be.
+The verb performs that search on every call, so its answer is always right. A list in the document
+would only sometimes be.
+
+It reports more than membership: the entries a member waits on are in the plan too, marked when they
+serve another epic or none. Those are part of the work whether or not they carry this epic's id, and
+a plan that hid them could not be executed.
 
 ## 6. Do not use it to sequence
 
@@ -99,6 +106,10 @@ be independently eligible and one may close a month before another opens.
 The repair never groups an epic's members together, and that is deliberate: an order the machine
 chose by kinship would be priority, and the machine owns legality only. Grouping belongs to the
 reader's view, not to the record's order.
+
+`plan epic` is that view. It orders the plan by the graph under a filter, so the epic contributes
+selection and nothing else, and what it shows as startable is what the edges already said. Take one
+entry from `eligible now` and ask again once it closes — the answer moves because the record did.
 
 ## 7. Watch for the seam you got wrong
 
