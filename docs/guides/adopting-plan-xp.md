@@ -7,9 +7,9 @@ The one prerequisite: your project has a documentation directory. Any name, any 
 
 ## 1. Install
 
+From a checkout of plan-xp:
+
 ```bash
-nix profile install github:gubasso/plan-xp
-# or, without Nix, from a checkout:
 ./install.sh
 ```
 
@@ -22,9 +22,8 @@ $ plan help
 plan — a plan zone you can validate, for a project whose docs you own.
 ```
 
-The data directory is `$PREFIX/share/plan-xp/`, holding `schema/`, `init/`, and `example/`. With a
-Nix profile install that is `~/.nix-profile/share/plan-xp/`; with `./install.sh` as a normal user it
-is `~/.local/share/plan-xp/`.
+The data directory is `$PREFIX/share/plan-xp/`, holding `schema/`, `init/`, and `example/`. As a
+normal user that is `~/.local/share/plan-xp/`; as root it is `/usr/local/share/plan-xp/`.
 
 ## 2. Decide where the zone sits
 

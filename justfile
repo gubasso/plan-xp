@@ -2,9 +2,10 @@
 # Every recipe runs inside the pinned Nix devShell (see flake.nix) so the
 # toolchain matches CI and local runs.
 #
-# This project ships executables and the documents that specify them. ADR-0009
-# requires every shipped artifact to be proven by a gate rather than asserted, so
-# `test` is where that proof lives and `check` is what CI calls.
+# This project ships executables and the documents that specify them, and
+# AGENTS.md requires every shipped artifact to be proven by a gate rather than
+# asserted. This file and `.pre-commit-config.yaml` are where those gates live:
+# `test` holds the proof, and `check` is what CI calls.
 
 # The shell this project ships, named once. Both arms of `test-shell` read this
 # list, so a source root cannot be added to one gate and forgotten by the other.
@@ -171,9 +172,9 @@ build:
 
 #   ADR-0017 makes install-common.sh the only place the install layout is
 #   written, so every path into an installation goes through these two scripts:
-#   this recipe, the flake's installPhase, and a packager calling them directly
-#   with DESTDIR and PREFIX. They default to a $HOME/.local prefix and carry an
-#   ownership guard over the destinations that live in shared directories.
+#   this recipe, and a packager calling them directly with DESTDIR and PREFIX.
+#   They default to a $HOME/.local prefix and carry an ownership guard over the
+#   destinations that live in shared directories.
 [doc('Install this checkout under ~/.local, the way a non-Nix user would.')]
 install:
     nix develop --command ./install.sh

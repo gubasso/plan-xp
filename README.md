@@ -23,9 +23,7 @@ documentation method gets a closer fit, and none is required.
 ## Install
 
 ```bash
-nix run github:gubasso/plan-xp -- help          # try it without installing
-nix profile install github:gubasso/plan-xp      # install with Nix
-./install.sh                                    # install without Nix
+./install.sh
 ```
 
 `./install.sh` installs system-wide as root and under `$HOME/.local` otherwise;

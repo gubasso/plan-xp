@@ -40,8 +40,10 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      # The flake check is the package's own gate and runs in a sandbox, so it
-      # proves the derivation builds as well as that the checks pass.
+      # The flake provides the development environment and nothing else, so this
+      # asserts the one thing no other step does: that it evaluates and the
+      # devShell builds. Every step below depends on that and none of them proves
+      # it, because a shell that fails to build fails as the tool it was running.
       - name: nix flake check
         run: nix flake check --print-build-logs
 
