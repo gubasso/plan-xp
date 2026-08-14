@@ -153,12 +153,42 @@ repair explicitly and then validates read-only.
 The two fixed shapes are gated separately, and there is one precondition that silently disables both
 if you miss it. That step is [Gating heading shapes](./gating-heading-shapes.md).
 
-## 8. Confirm it is live
+## 8. Start the work
+
+The story exists, so move it:
+
+```console
+$ plan move 001 --to doing
+docs/plan/lanes/todo.yml     -1 entry
+docs/plan/lanes/doing.yml    +1 entry
+docs/plan/journal/001.tsv    +1 event  todo -> doing
+docs/plan/lanes              ranking repaired
+```
+
+A lane change is this verb and never a file edit. An edit changes where the entry sits and records
+nothing, and where it sits is only half of what the record can say — when it arrived is the other
+half, and the gate now holds the two in agreement.
+
+`journal/` appears with that first transition. An entry that has never moved has no file.
+
+If you want each transition to be its own commit, add the optional block to `.plan-xp.yml`:
+
+```yaml
+commit:
+  type: docs
+  scope: plan
+```
+
+Both keys are required whenever the block is present and neither has a default, because the commit
+convention is yours. Without it, `move` writes the record and commits nothing.
+
+## 9. Confirm it is live
 
 Every step above is gated in plan-xp's own suite, by `test/journey.bats`, which installs into a
 temporary prefix and walks this sequence against the installation: `init`, the emitted payload, a
-story written the way `docs/plan/AGENTS.md` teaches, the gate, and `plan next` naming that story.
-Each leg was seen to fail with its subject broken, so the sequence is proven rather than asserted.
+story written the way `docs/plan/AGENTS.md` teaches, the gate, `plan next` naming that story, and the
+transition above leaving exactly one event behind. Each leg was seen to fail with its subject broken,
+so the sequence is proven rather than asserted.
 
 What that test cannot prove is that the hooks landed in your `.pre-commit-config.yaml` and select
 your files. A hook that never selected a file is indistinguishable from a passing one, so break

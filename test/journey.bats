@@ -111,6 +111,52 @@ init() { # init <args...>
   assert_output '001  Read The Session Log  2pt  docs/plan/stories/001-read-the-session-log.md'
 }
 
+# The last leg of the adoption sequence: a story that exists is worked, and
+# working it means moving it. This runs against the installation rather than the
+# checkout, which is the whole point of this file — a verb that only works from
+# here is a verb an adopting project does not have.
+@test "journey::a_transition_is_performed_and_recorded" {
+  init > /dev/null
+  journey_write_story
+
+  run "$PREFIX_DIR/bin/plan" move 001 --to doing "$HOST/docs/plan"
+  assert_success
+  assert_output --partial 'todo -> doing'
+
+  # Exactly one event, and it says where the entry now is.
+  assert_file_exist "$HOST/docs/plan/journal/001.tsv"
+  assert_equal "$(wc -l < "$HOST/docs/plan/journal/001.tsv")" 1
+  run cat "$HOST/docs/plan/journal/001.tsv"
+  assert_output --regexp 'Z	todo	doing$'
+
+  # And the gate that now holds the two halves in agreement accepts the result,
+  # which is the claim this whole round exists to make.
+  run "$PREFIX_DIR/bin/plan" validate "$HOST/docs/plan"
+  assert_success
+}
+
+@test "journey::the_method_teaches_the_transition_it_just_performed" {
+  init > /dev/null
+  local doc="$HOST/docs/plan/AGENTS.md"
+
+  # The verb the emitted document names is the verb this installation carries,
+  # substituted rather than written into the payload.
+  run grep -F 'plan move <id> --to <lane> docs/plan' "$doc"
+  assert_success
+  run grep -F 'never a file edit' "$doc"
+  assert_success
+  # The invariant a reader will meet as a failure is explained before they do.
+  # Asserted on one line's worth: the sentence wraps, and a phrase spanning the
+  # wrap would fail on a reflow that changed nothing a reader can act on.
+  run grep -F 'The record has two halves and they must agree' "$doc"
+  assert_success
+  run grep -F 'A journal or nothing' "$doc"
+  assert_success
+  # And the deletion hole is in the inventory of what no gate catches.
+  run grep -F 'Deleting a journal file' "$doc"
+  assert_success
+}
+
 # The one assertion in the suite that would catch a writer escaping its sandbox.
 # Every leg above ran against a temporary prefix and a temporary project, so the
 # checkout must look exactly as it did before the file started.

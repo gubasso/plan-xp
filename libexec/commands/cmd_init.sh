@@ -291,7 +291,8 @@ plan::init::copy() { # copy <source> <destination> <reported path>
   awk -v validate="$(plan::init::gate validate)" \
     -v fix="$(plan::init::gate fix)" \
     -v epic="$(plan::init::gate_epic)" \
-    -v epic_json="$(plan::init::gate_epic_json)" '
+    -v epic_json="$(plan::init::gate_epic_json)" \
+    -v move="$(plan::init::gate_move)" '
     function put(line, token, value,   at) {
       while ((at = index(line, token)) > 0)
         line = substr(line, 1, at - 1) value substr(line, at + length(token))
@@ -303,6 +304,7 @@ plan::init::copy() { # copy <source> <destination> <reported path>
       $0 = put($0, "<GATE_FIX>", fix)
       $0 = put($0, "<GATE_EPIC>", epic)
       $0 = put($0, "<GATE_EPIC_JSON>", epic_json)
+      $0 = put($0, "<GATE_MOVE>", move)
       print
     }
   ' "$1" >"$2"
@@ -340,6 +342,14 @@ plan::init::gate_epic_json() {
       "$PLAN_INIT_PLAN_DIR" "$PLAN_INIT_PLAN_DIR"
   else
     printf '(no epic verb in this build)'
+  fi
+}
+
+plan::init::gate_move() {
+  if plan::loader::has move; then
+    printf 'plan move <id> --to <lane> %s\n' "$PLAN_INIT_PLAN_DIR"
+  else
+    printf '(no move verb in this build)\n'
   fi
 }
 

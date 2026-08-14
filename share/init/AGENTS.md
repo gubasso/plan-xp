@@ -135,8 +135,18 @@ that repairs what it is checking can never fail.
 
 ## Moving an entry
 
-Cut the entry's block out of one lane file and paste it into another, then re-rank. Nothing else
-changes: the id, slug, type, points, and summary travel with it.
+A lane change is an act the program performs, never a file edit:
+
+```bash
+<GATE_MOVE>
+```
+
+The reason is that an edit changes the state and records nothing. Where an entry sits is only half of
+what a record can say; when it arrived is the other half, and no lane file holds it. The verb writes
+both, so the transition is a fact rather than something a reader has to reconstruct.
+
+It moves the block unchanged, appends the event to `journal/<id>.tsv`, and repairs the ranking — all
+of it, or none of it and a message naming the check that stopped it.
 
 Closing adds two fields and only then: `outcome` and `closed`. `done` delivered the goal, `cut`
 delivered nothing, and `reshaped` was replaced by another entry, which `succeeded_by` names.
@@ -144,6 +154,24 @@ delivered nothing, and `reshaped` was replaced by another entry, which `succeede
 
 An entry may not sit in `doing` or `review` while anything it needs is still open, or while an open
 question names it.
+
+The journal directory appears with the first transition. An entry that has never moved has no file,
+which is the honest representation rather than a file holding nothing.
+
+## Committing a transition
+
+Optional, and off unless the project turns it on. A `commit` block in the config makes each
+transition its own commit:
+
+```yaml
+commit:
+  type: docs
+  scope: plan
+```
+
+Both keys are required whenever the block is present, and neither has a default: the commit
+convention is the project's. Without the block the record is written, what was written is reported,
+and nothing is committed — which is also what `--no-commit` does for a project that has one.
 
 ## Governed by, and Amends
 
@@ -180,6 +208,14 @@ is the whole point of the two fields, and no tool can see whether it happened.
 1  a check it performs did not hold
 2  the invocation itself was wrong
 ```
+
+The record has two halves and they must agree: an entry's last transition event names the lane it
+sits in, and a closed entry's closing event carries the date the entry records. A disagreement is a
+failure, and it names both sides — the tool cannot know which is the truth, so the repair is either
+moving the entry or appending the event that takes it where it is.
+
+An entry with no journal is held to none of that. A journal or nothing, with nothing in between,
+which is what lets a record written before this rule existed keep passing.
 
 Diagnostics come in three classes. A failure names something the record cannot express correctly and
 no tool can decide, and it exits non-zero. A ranking failure names an order contradicting the
@@ -242,6 +278,9 @@ the record is the authority, and a plan on disk is only ever a rendering of it.
 - Whether the acceptance assertion ever reached the amended document is invisible to every tool. It
   is the one thing this method depends on most and gates least.
 - Whether a summary still describes the story it restates.
+- Deleting a journal file, which returns its entry to being held to nothing and cannot be told from
+  an entry that never moved. It is visible in a diff, which makes it a reader's job.
+- Whether the instant on an event is when the work actually moved. Nothing can check that.
 - Whether an epic's members actually add up to its end state. The gate counts points and checks
   edges; whether the pieces reach the goal is the judgment the epic exists to hold.
 
