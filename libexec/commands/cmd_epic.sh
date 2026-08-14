@@ -13,10 +13,15 @@
 # A prerequisite serving another epic or none appears here, marked by what it
 # serves. A plan that hid an entry the work waits on could not be executed.
 
-plan::cmd::epic() { # epic [<epic-id>] [<plan-dir>]
+plan::cmd::epic() { # epic [--json] [<epic-id>] [<plan-dir>]
+  local json=0
   local -a rest=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
+      --json)
+        json=1
+        shift
+        ;;
       --help)
         plan::cmd::epic::usage
         return 0
@@ -45,16 +50,24 @@ plan::cmd::epic() { # epic [<epic-id>] [<plan-dir>]
   plan::record::scan_questions "$PLAN_ZONE_DIR/open-questions.md"
 
   [ -n "$id" ] || {
-    plan::epic::list
+    plan::epic::list "$json"
     return 0
   }
-  plan::epic::render "$id"
+  plan::epic::resolve "$id"
+  # One answer, two renderings. The flag selects how it is written out and never
+  # what is computed, which is what keeps the terminal and the pipe in agreement.
+  if [ "$json" -eq 1 ]; then
+    plan::epic::json "$id"
+  else
+    plan::epic::draw "$id"
+  fi
 }
 
 plan::cmd::epic::usage() {
-  printf 'usage: plan epic [<epic-id>] [PLAN_DIR]\n\n'
+  printf 'usage: plan epic [--json] [<epic-id>] [PLAN_DIR]\n\n'
   printf '  <epic-id>  resolve that epic into its execution plan\n'
-  printf '  (no id)    list the epic ids this record carries\n\n'
+  printf '  (no id)    list the epic ids this record carries\n'
+  printf '  --json     emit the same answer against share/schema/plan-epic.schema.json\n\n'
   printf 'See also: plan epics, which rolls up every epic at once and names no\n'
   printf 'members. This verb answers about one; that one answers about all.\n'
 }
@@ -65,19 +78,37 @@ plan::epic::note() { # note <location> <message>
 
 # A bare invocation lists the ids rather than falling back to the rollup, which
 # keeps the near-identical name a signpost instead of a trap.
-plan::epic::list() {
-  local id slug
+plan::epic::list() { # list <json>
+  local id slug first=1
+  [ "${1:-0}" -eq 1 ] && printf '['
   while read -r id; do
     [ -n "$id" ] || continue
     slug="$(plan::record::epic_slug "$PLAN_ZONE_DIR" "$id")"
-    printf '%s  %s\n' "$id" "$slug"
+    if [ "${1:-0}" -eq 1 ]; then
+      [ "$first" -eq 1 ] || printf ', '
+      printf '{"id": "%s", "slug": "%s"}' "$id" "$(plan::epic::escape "$slug")"
+      first=0
+    else
+      printf '%s  %s\n' "$id" "$slug"
+    fi
   done < <(plan::record::epic_ids "$PLAN_ZONE_DIR")
+  [ "${1:-0}" -eq 1 ] && printf ']\n'
+  return 0
 }
 
-plan::epic::render() { # render <epic id>
-  local id="$1" slug
-  slug="$(plan::record::epic_slug "$PLAN_ZONE_DIR" "$id")"
-  [ -n "$slug" ] || plan::helpers::die -c 2 \
+# The answer, computed once into these. A rendering reads them and adds nothing,
+# so the terminal and the payload cannot report different plans.
+PLAN_EPIC_SLUG=""
+PLAN_EPIC_CLOSED=0
+PLAN_EPIC_TOTAL=0
+PLAN_EPIC_OPEN=0
+PLAN_EPIC_ELIGIBLE=()
+PLAN_EPIC_BLOCKED=()
+
+plan::epic::resolve() { # resolve <epic id>
+  local id="$1"
+  PLAN_EPIC_SLUG="$(plan::record::epic_slug "$PLAN_ZONE_DIR" "$id")"
+  [ -n "$PLAN_EPIC_SLUG" ] || plan::helpers::die -c 2 \
     "no epic $id in $PLAN_ZONE_DIR/epics"
 
   local -a members=()
@@ -91,29 +122,34 @@ plan::epic::render() { # render <epic id>
     plan::epic::close_over "$entry"
   done
 
-  local stats closed total open
+  local stats
   stats="$(printf '%s\n' ${members[@]+"${members[@]}"} | plan::record::epic_points)"
-  read -r closed total open <<<"$stats"
-  printf '%s  %s   %s/%s pts   %s open\n' "$id" "$slug" "$closed" "$total" "$open"
+  read -r PLAN_EPIC_CLOSED PLAN_EPIC_TOTAL PLAN_EPIC_OPEN <<<"$stats"
 
   # Ordered by the graph, then partitioned. Both groups keep that order, so an
   # entry's place is the edges' answer and not this verb's.
   local -a ordered=()
   mapfile -t ordered < <(plan::record::topo_order plan::epic::note)
 
-  local -a eligible=() blocked=()
+  PLAN_EPIC_ELIGIBLE=()
+  PLAN_EPIC_BLOCKED=()
   for entry in ${ordered[@]+"${ordered[@]}"}; do
     [ -n "${inplan[$entry]:-}" ] || continue
     plan::record::is_closed "$entry" && continue
     if plan::record::eligible "$entry"; then
-      eligible+=("$entry")
+      PLAN_EPIC_ELIGIBLE+=("$entry")
     else
-      blocked+=("$entry")
+      PLAN_EPIC_BLOCKED+=("$entry")
     fi
   done
+}
 
-  plan::epic::group "$id" 'eligible now' ${eligible[@]+"${eligible[@]}"}
-  plan::epic::group "$id" blocked ${blocked[@]+"${blocked[@]}"}
+plan::epic::draw() { # draw <epic id>
+  local id="$1"
+  printf '%s  %s   %s/%s pts   %s open\n' \
+    "$id" "$PLAN_EPIC_SLUG" "$PLAN_EPIC_CLOSED" "$PLAN_EPIC_TOTAL" "$PLAN_EPIC_OPEN"
+  plan::epic::group "$id" 'eligible now' ${PLAN_EPIC_ELIGIBLE[@]+"${PLAN_EPIC_ELIGIBLE[@]}"}
+  plan::epic::group "$id" blocked ${PLAN_EPIC_BLOCKED[@]+"${PLAN_EPIC_BLOCKED[@]}"}
 }
 
 # Depth-first over `needs`, marking everything reachable. A closed prerequisite
@@ -163,4 +199,82 @@ plan::epic::group() { # group <epic id> <heading> <id...>
     [ -z "$serves" ] || printf '  [%s]' "$serves"
     printf '\n'
   done
+}
+
+# Escaping by hand, because a consumer of a plan cannot be asked to install a
+# tool to receive one. The set is JSON's own: the two structural characters, the
+# control range, and nothing else — a slug and an id are already constrained by
+# the schema the record enforces, and a path is a path.
+plan::epic::escape() { # escape <string>
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\t'/\\t}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  printf '%s' "$s"
+}
+
+plan::epic::json_entry() { # json_entry <epic id> <entry id> <indent>
+  local epic="$1" id="$2" pad="$3" story need first=1
+  story="$(plan::record::story_path "$PLAN_ZONE_DIR" "$id")"
+
+  printf '%s{\n' "$pad"
+  printf '%s  "id": "%s",\n' "$pad" "$id"
+  printf '%s  "slug": "%s",\n' "$pad" "$(plan::epic::escape "${SLUG_OF[$id]:-}")"
+  printf '%s  "type": "%s",\n' "$pad" "${TYPE_OF[$id]:-story}"
+  printf '%s  "points": %s,\n' "$pad" "${POINTS_OF[$id]:-0}"
+  printf '%s  "lane": "%s",\n' "$pad" "${LANE_OF[$id]}"
+  printf '%s  "path": "%s",\n' "$pad" "$(plan::epic::escape "${story#"$PLAN_PROJECT_ROOT/"}")"
+
+  printf '%s  "needs": [' "$pad"
+  for need in ${NEEDS_OF[$id]:-}; do
+    plan::record::is_closed "$need" && continue
+    [ "$first" -eq 1 ] || printf ', '
+    printf '"%s"' "$need"
+    first=0
+  done
+  printf '],\n'
+
+  # null rather than an empty string: an entry serving no epic is a different
+  # fact from one whose epic is unknown, and a consumer branching on it needs
+  # the difference.
+  if [ -n "${EPIC_OF[$id]:-}" ]; then
+    printf '%s  "serves": "%s"' "$pad" "${EPIC_OF[$id]}"
+  else
+    printf '%s  "serves": null' "$pad"
+  fi
+  [ -z "${BLOCKED_OF[$id]:-}" ] || printf ',\n%s  "blocked_by_question": true' "$pad"
+  printf '\n%s}' "$pad"
+}
+
+plan::epic::json_group() { # json_group <epic id> <id...>
+  local epic="$1" id first=1
+  shift
+  [ "$#" -gt 0 ] || {
+    printf '[]'
+    return 0
+  }
+  printf '[\n'
+  for id in "$@"; do
+    [ "$first" -eq 1 ] || printf ',\n'
+    plan::epic::json_entry "$epic" "$id" '    '
+    first=0
+  done
+  printf '\n  ]'
+}
+
+plan::epic::json() { # json <epic id>
+  local id="$1"
+  printf '{\n'
+  printf '  "id": "%s",\n' "$id"
+  printf '  "slug": "%s",\n' "$(plan::epic::escape "$PLAN_EPIC_SLUG")"
+  printf '  "closed_points": %s,\n' "$PLAN_EPIC_CLOSED"
+  printf '  "total_points": %s,\n' "$PLAN_EPIC_TOTAL"
+  printf '  "open": %s,\n' "$PLAN_EPIC_OPEN"
+  printf '  "eligible": '
+  plan::epic::json_group "$id" ${PLAN_EPIC_ELIGIBLE[@]+"${PLAN_EPIC_ELIGIBLE[@]}"}
+  printf ',\n  "blocked": '
+  plan::epic::json_group "$id" ${PLAN_EPIC_BLOCKED[@]+"${PLAN_EPIC_BLOCKED[@]}"}
+  printf '\n}\n'
 }

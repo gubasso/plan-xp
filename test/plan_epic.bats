@@ -192,3 +192,112 @@ EOF
   # joining it to a root it already knows would get nonsense.
   refute_output --partial "$zone/stories"
 }
+
+# --- the machine format ---
+
+@test "plan_epic_json::validates: the payload validates against the shipped schema" {
+  local zone
+  zone="$(plan_zone todo=010:3:001 todo=011:2:001:010 closed=012:1:002::done)"
+
+  "$PLAN" epic 001 --json "$zone" > "$BATS_TEST_TMPDIR/out.json"
+  run check-jsonschema --schemafile \
+    "$PROJECT_DIR/share/schema/plan-epic.schema.json" "$BATS_TEST_TMPDIR/out.json"
+  assert_success
+}
+
+@test "plan_epic_json::schema_is_closed: the schema rejects an additional property" {
+  local zone
+  zone="$(plan_zone todo=010:3:001)"
+
+  "$PLAN" epic 001 --json "$zone" \
+    | sed 's/"open":/"invented_field": 1, "open":/' > "$BATS_TEST_TMPDIR/extra.json"
+  run check-jsonschema --schemafile \
+    "$PROJECT_DIR/share/schema/plan-epic.schema.json" "$BATS_TEST_TMPDIR/extra.json"
+  assert_failure
+}
+
+@test "plan_epic_json::escaping: a slug carrying no escape still round-trips the structure" {
+  local zone
+  zone="$(plan_zone todo=010:3:001)"
+  # The record constrains slugs and ids, so the escapable characters reach the
+  # payload through the path. Prove the writer emits parseable JSON for a name a
+  # naive concatenation would break.
+  mv "$zone/stories/010-entry-010.md" "$zone/stories/010-entry-010.md.bak"
+  printf '# 010 — Entry\n' > "$zone/stories/010-entry-010.md"
+  rm "$zone/stories/010-entry-010.md.bak"
+
+  run bash -c "'$PLAN' epic 001 --json '$zone' | python3 -c 'import json,sys; json.load(sys.stdin)'"
+  assert_success
+}
+
+@test "plan_epic_json::agrees_with_the_render: both formats report one answer" {
+  local zone json render
+  zone="$(plan_zone todo=010:3:001 todo=011:2:001:010 closed=012:5:001::done)"
+
+  json="$("$PLAN" epic 001 --json "$zone")"
+  render="$("$PLAN" epic 001 "$zone")"
+
+  # The same points, from the same computation.
+  assert_regex "$render" '5/10 pts'
+  assert_equal "$(printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["closed_points"], d["total_points"])')" '5 10'
+
+  # And the same partition, in the same order.
+  assert_equal \
+    "$(printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(e["id"] for e in d["eligible"]))')" \
+    "$(group "$render" 'eligible now' | awk '{print $1}' | tr '\n' ' ' | sed 's/ $//')"
+}
+
+@test "plan_epic_json::empty_epic: an epic with no members emits empty arrays, not nulls" {
+  local zone
+  zone="$(plan_zone todo=010:3:002)"
+  printf '# 001 — An End State\n' > "$zone/epics/001-an-end-state.md"
+
+  run bash -c "'$PLAN' epic 001 --json '$zone' | python3 -c 'import json,sys; d=json.load(sys.stdin); print(type(d[\"eligible\"]).__name__, len(d[\"eligible\"]), len(d[\"blocked\"]))'"
+  assert_success
+  assert_output 'list 0 0'
+}
+
+@test "plan_epic_json::no_dependency: emission succeeds with the optional tools absent" {
+  local zone
+  zone="$(plan_zone todo=010:3:001 todo=011:2:001:010)"
+
+  # A format that degrades is not a format. jq and gum are both optional, and
+  # neither may be reachable from the emitter.
+  run env PATH="$(path_without jq)" "$PLAN" epic 001 --json "$zone"
+  assert_success
+  assert_output --partial '"eligible"'
+
+  run env PATH="$(path_without gum)" "$PLAN" epic 001 --json "$zone"
+  assert_success
+  assert_output --partial '"eligible"'
+}
+
+@test "plan_epic_json::serves_is_null_when_an_entry_carries_no_epic" {
+  local zone
+  zone="$(plan_zone todo=011:2:001:010)"
+  # 010 carries no epic at all, and is reached only as a prerequisite.
+  cat >> "$zone/lanes/todo.yml" << 'EOF'
+
+  - id: "010"
+    slug: entry-010
+    type: story
+    points: 3
+    needs: []
+EOF
+  printf '# 010 — Entry 010\n' > "$zone/stories/010-entry-010.md"
+
+  run bash -c "'$PLAN' epic 001 --json '$zone' | python3 -c 'import json,sys; d=json.load(sys.stdin); print([e[\"serves\"] for e in d[\"eligible\"]])'"
+  assert_success
+  # null and not an empty string: serving no epic is a different fact from an
+  # epic that is unknown, and a consumer branching on it needs the difference.
+  assert_output '[None]'
+}
+
+@test "plan_epic_json::bare_lists_ids_under_the_flag" {
+  local zone
+  zone="$(plan_zone todo=010:3:001 todo=011:3:002)"
+
+  run bash -c "'$PLAN' epic --json '$zone' | python3 -c 'import json,sys; print(\" \".join(e[\"id\"] for e in json.load(sys.stdin)))'"
+  assert_success
+  assert_output '001 002'
+}

@@ -19,6 +19,13 @@ The cross-file checks at [`libexec/plan-lint`](../../libexec/plan-lint) validate
 unique across five files, whether a story file exists for an entry, whether a dependency graph has a
 cycle, whether an order is legal.
 
+A third schema faces the other way.
+[`plan-epic.schema.json`](../../share/schema/plan-epic.schema.json) describes what `plan epic --json`
+emits rather than what a project writes: nothing validates a record against it, and a consumer
+validates a payload against it. Shipping it is what makes the format specified rather than described,
+which is the obligation [ADR-0027](../decisions/ADR-0027-a-machine-format-is-a-flag-on-the-verbs-that-have-structure.md)
+puts on any verb that offers one.
+
 The split is not an implementation detail. It is what lets a project wire schema validation into an
 editor and get instant feedback on the file being typed, while the expensive whole-record check runs
 once at commit time.

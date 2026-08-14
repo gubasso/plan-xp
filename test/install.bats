@@ -25,6 +25,9 @@ setup() {
   assert_file_exist "$PREFIX_DIR/share/plan-xp/VERSION"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/schema/plan-lane.schema.json"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/schema/plan-config.schema.json"
+  # A schema a verb emits against is part of what the program ships, not an
+  # extra: a consumer validating a payload needs the shape that produced it.
+  assert_file_exist "$PREFIX_DIR/share/plan-xp/schema/plan-epic.schema.json"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/init/plan-xp.yml"
   assert_file_exist "$PREFIX_DIR/share/plan-xp/example/.plan-xp.yml"
   assert_file_exist "$PREFIX_DIR/share/bash-completion/completions/plan"

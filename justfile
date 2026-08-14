@@ -33,7 +33,8 @@ test: test-schema test-shell test-linter test-bats test-man test-dist
 test-schema:
     nix develop --command check-jsonschema --check-metaschema \
         share/schema/plan-lane.schema.json \
-        share/schema/plan-config.schema.json
+        share/schema/plan-config.schema.json \
+        share/schema/plan-epic.schema.json
     nix develop --command check-jsonschema \
         --schemafile share/schema/plan-lane.schema.json \
         share/example/docs/plan/lanes/backlog.yml \
