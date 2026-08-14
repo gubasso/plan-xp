@@ -11,7 +11,7 @@ plan - work with a project's plan zone
 *plan validate* [<plan-dir>]++
 *plan init* [--root <dir>] [--plan-dir <path>] [--iteration-start <date>]++
 	[--markdownlint] [--print-hooks] [--dry-run]++
-*plan epic* [<epic-id>] [<plan-dir>]++
+*plan epic* [--json] [--write] [<epic-id>] [<plan-dir>]++
 *plan epics* [<plan-dir>]++
 *plan fix* [--slots] [<plan-dir>]
 
@@ -104,6 +104,13 @@ record to judge.
 	included and marked, because a plan that hides an entry the work waits
 	on cannot be executed. With no id, lists the epic ids. An unknown id
 	exits 2.
+
+	*--json* emits the same answer against
+	_share/schema/plan-epic.schema.json_, which ships beside the program.
+	*--write* writes that payload under _$XDG_CACHE_HOME/plan-xp/_ and
+	prints its path. The file is a cache and never authoritative: it is
+	rewritten on every call, read back by no verb, required by no check,
+	and outside the project.
 
 *epics* [<plan-dir>]
 	One row per document under _epics/_: the id, the slug, a bar of points

@@ -19,7 +19,7 @@ plan_zone() { # plan_zone <entry...> -> <zone>
   mkdir -p "$zone/lanes" "$zone/epics" "$zone/stories"
   write_config "$root" docs/plan
   for lane in backlog todo doing review closed; do
-    printf 'lane: %s\nstories:\n' "$lane" > "$zone/lanes/$lane.yml"
+    printf 'lane: %s\nstories: []\n' "$lane" > "$zone/lanes/$lane.yml"
   done
 
   for entry in "$@"; do
@@ -28,10 +28,17 @@ plan_zone() { # plan_zone <entry...> -> <zone>
     IFS=: read -r id points epic needs outcome succ <<< "$entry"
     [ -f "$zone/epics/$epic-an-end-state.md" ] \
       || printf '# %s — An End State\n' "$epic" > "$zone/epics/$epic-an-end-state.md"
-    printf '# %s — Entry %s\n' "$id" "$id" > "$zone/stories/$id-entry-$id.md"
+    # A story document the linter accepts, not a stub: a case that reaches for
+    # `validate` needs the whole zone to be coherent, or it fails on the fixture
+    # rather than on what it set out to test.
+    story_doc "$zone" "$id"
+    # The first entry replaces the empty flow sequence; the schema owns that
+    # shape and a case that reaches for `validate` has to satisfy it.
+    sed -i 's/^stories: \[\]$/stories:/' "$zone/lanes/$lane.yml"
     {
       printf '\n  - id: "%s"\n    slug: entry-%s\n    type: story\n' "$id" "$id"
       printf '    points: %s\n' "$points"
+      printf '    summary: "A fixture entry, long enough to clear the sixty character floor the schema puts on this field."\n'
       printf '    needs: [%s]\n' "$(printf '%s' "${needs:-}" | sed 's/[^ ]\+/"&"/g; s/ /, /g')"
       printf '    epic: "%s"\n' "$epic"
       [ "$lane" != closed ] || {
@@ -41,6 +48,62 @@ plan_zone() { # plan_zone <entry...> -> <zone>
     } >> "$zone/lanes/$lane.yml"
   done
   printf '%s\n' "$zone"
+}
+
+story_doc() { # story_doc <zone> <id>
+  cat > "$1/stories/$2-entry-$2.md" << EOF
+# $2 — Entry $2
+
+## Goal
+
+A fixture entry.
+
+## Example
+
+\`\`\`text
+nothing
+\`\`\`
+
+## Core
+
+A fixture entry.
+
+## In scope
+
+- A fixture entry.
+
+## Out of scope
+
+- Anything else.
+
+## Governed by
+
+- Nothing.
+
+## Amends
+
+- Nothing.
+
+## Acceptance
+
+- Nothing.
+
+## Tasks
+
+- [ ] Nothing.
+
+## Rabbit holes
+
+- Nothing.
+
+## Done when
+
+Never.
+
+## Revisions
+
+None.
+EOF
 }
 
 # The section under a heading, so a case asserts about one group rather than
@@ -282,6 +345,7 @@ EOF
     slug: entry-010
     type: story
     points: 3
+    summary: "A fixture entry, long enough to clear the sixty character floor the schema puts on this field."
     needs: []
 EOF
   printf '# 010 — Entry 010\n' > "$zone/stories/010-entry-010.md"
@@ -300,4 +364,127 @@ EOF
   run bash -c "'$PLAN' epic --json '$zone' | python3 -c 'import json,sys; print(\" \".join(e[\"id\"] for e in json.load(sys.stdin)))'"
   assert_success
   assert_output '001 002'
+}
+
+# --- the plan as a file ---
+#
+# Four properties separate this from a second store, and each is a case rather
+# than a sentence: rewritten every call, read back by no verb, required by no
+# check, and absent from every commit. Together they mean a contributor who
+# never produces one loses no capability.
+
+@test "plan_epic_write::prints_the_path_and_writes_the_payload" {
+  local zone path
+  zone="$(plan_zone todo=010:3:001)"
+
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$zone"
+  assert_success
+  path="$output"
+  assert_file_exist "$path"
+
+  # The path on stdout and nothing else: a caller that asked for a file gets the
+  # one fact it did not already have.
+  assert_equal "$(printf '%s\n' "$output" | wc -l)" 1
+
+  run check-jsonschema --schemafile \
+    "$PROJECT_DIR/share/schema/plan-epic.schema.json" "$path"
+  assert_success
+}
+
+@test "plan_epic_write::rewritten_every_call: the file never accumulates" {
+  local zone path before after
+  zone="$(plan_zone todo=010:3:001)"
+
+  path="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$zone")"
+  before="$(cat "$path")"
+
+  # The record changes; the file must follow rather than gain a second plan.
+  cat >> "$zone/lanes/todo.yml" << 'EOF'
+
+  - id: "011"
+    slug: entry-011
+    type: story
+    points: 2
+    summary: "A fixture entry, long enough to clear the sixty character floor the schema puts on this field."
+    needs: []
+    epic: "001"
+EOF
+  printf '# 011 — Entry 011\n' > "$zone/stories/011-entry-011.md"
+
+  env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$zone" > /dev/null
+  after="$(cat "$path")"
+
+  refute [ "$before" = "$after" ]
+  run bash -c "python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[\"total_points\"])' '$path'"
+  assert_output 5
+}
+
+@test "plan_epic_write::read_by_no_verb: a corrupt cache changes no answer" {
+  local zone path
+  zone="$(plan_zone todo=010:3:001)"
+  path="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$zone")"
+  printf 'this is not json, and nothing may care\n' > "$path"
+
+  # Every verb that could plausibly consult it, run against a cache that would
+  # break any reader. If one of these ever fails, the cache became a store.
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 "$zone"
+  assert_success
+  assert_line --index 0 --partial '0/3 pts'
+
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epics "$zone"
+  assert_success
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" next "$zone"
+  assert_success
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" validate "$zone"
+  assert_success
+}
+
+@test "plan_epic_write::required_by_no_check: validation passes with no cache at all" {
+  local zone
+  zone="$(plan_zone todo=010:3:001)"
+
+  # An empty cache directory, and a HOME with nowhere to write one.
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/empty-cache" "$PLAN" validate "$zone"
+  assert_success
+  # The linter directly: `env` runs a program, and the `check` helper is a shell
+  # function, so routing through it here would exit 127 and prove nothing.
+  run env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/empty-cache" \
+    PLAN_XP_LIB_DIR="$PROJECT_DIR/lib" "$LINT" "$zone"
+  assert_success
+  assert_file_not_exist "$BATS_TEST_TMPDIR/empty-cache/plan-xp"
+}
+
+@test "plan_epic_write::absent_from_every_commit: the cache is outside the project" {
+  local zone path
+  zone="$(plan_zone todo=010:3:001)"
+  path="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$zone")"
+
+  # Outside the project root, so no commit can carry it and no .gitignore entry
+  # is needed to keep it out. A path inside the tree would need both.
+  refute [ "${path#"$BATS_TEST_TMPDIR/project"}" != "$path" ]
+  assert_regex "$path" '/cache/plan-xp/'
+}
+
+@test "plan_epic_write::honours_xdg_cache_home" {
+  local zone path
+  zone="$(plan_zone todo=010:3:001)"
+
+  path="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/xdg" "$PLAN" epic 001 --write "$zone")"
+  assert_regex "$path" "^$BATS_TEST_TMPDIR/xdg/plan-xp/"
+
+  # And falls back to the specified default rather than inventing one.
+  path="$(env -u XDG_CACHE_HOME HOME="$BATS_TEST_TMPDIR/home" "$PLAN" epic 001 --write "$zone")"
+  assert_regex "$path" "^$BATS_TEST_TMPDIR/home/\\.cache/plan-xp/"
+}
+
+@test "plan_epic_write::two_projects_do_not_collide" {
+  local a b
+  a="$(plan_zone todo=010:3:001)"
+  cp -R "$BATS_TEST_TMPDIR/project" "$BATS_TEST_TMPDIR/other"
+  b="$BATS_TEST_TMPDIR/other/docs/plan"
+
+  local pa pb
+  pa="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$a")"
+  pb="$(env XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" "$PLAN" epic 001 --write "$b")"
+  refute [ "$pa" = "$pb" ]
 }

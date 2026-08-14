@@ -13,13 +13,17 @@
 # A prerequisite serving another epic or none appears here, marked by what it
 # serves. A plan that hid an entry the work waits on could not be executed.
 
-plan::cmd::epic() { # epic [--json] [<epic-id>] [<plan-dir>]
-  local json=0
+plan::cmd::epic() { # epic [--json] [--write] [<epic-id>] [<plan-dir>]
+  local json=0 write=0
   local -a rest=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json)
         json=1
+        shift
+        ;;
+      --write)
+        write=1
         shift
         ;;
       --help)
@@ -54,9 +58,15 @@ plan::cmd::epic() { # epic [--json] [<epic-id>] [<plan-dir>]
     return 0
   }
   plan::epic::resolve "$id"
-  # One answer, two renderings. The flag selects how it is written out and never
-  # what is computed, which is what keeps the terminal and the pipe in agreement.
-  if [ "$json" -eq 1 ]; then
+  # One answer, three renderings. The flags select how it is written out and
+  # never what is computed, which is what keeps the terminal, the pipe, and the
+  # file in agreement.
+  if [ "$write" -eq 1 ]; then
+    # A file is a rendering of the same answer, so it carries the machine format
+    # whether or not --json was also given: nothing consumes a drawing from a
+    # path, and writing one would be a second shape to keep true.
+    plan::epic::write "$id" "$(plan::epic::json "$id")"
+  elif [ "$json" -eq 1 ]; then
     plan::epic::json "$id"
   else
     plan::epic::draw "$id"
@@ -67,7 +77,8 @@ plan::cmd::epic::usage() {
   printf 'usage: plan epic [--json] [<epic-id>] [PLAN_DIR]\n\n'
   printf '  <epic-id>  resolve that epic into its execution plan\n'
   printf '  (no id)    list the epic ids this record carries\n'
-  printf '  --json     emit the same answer against share/schema/plan-epic.schema.json\n\n'
+  printf '  --json     emit the same answer against share/schema/plan-epic.schema.json\n'
+  printf '  --write    write that payload under the user cache and print its path\n\n'
   printf 'See also: plan epics, which rolls up every epic at once and names no\n'
   printf 'members. This verb answers about one; that one answers about all.\n'
 }
@@ -277,4 +288,28 @@ plan::epic::json() { # json <epic id>
   printf ',\n  "blocked": '
   plan::epic::json_group "$id" ${PLAN_EPIC_BLOCKED[@]+"${PLAN_EPIC_BLOCKED[@]}"}
   printf '\n}\n'
+}
+
+# The cache path: XDG_CACHE_HOME, then the project the plan describes, so two
+# projects on one machine do not overwrite each other's rendering.
+#
+# It is a cache and not a store, and four properties keep it one — each gated
+# rather than asserted: it is rewritten on every call, read back by no verb,
+# required by no check, and absent from every commit. A contributor who never
+# produces one loses no capability, which is the test ADR-0028 argues against
+# the charter's second-store no-go.
+plan::epic::cache_path() { # cache_path <epic id>
+  local base="${XDG_CACHE_HOME:-$HOME/.cache}/plan-xp"
+  printf '%s/%s/epic-%s.json\n' "$base" "$(basename "$PLAN_PROJECT_ROOT")" "$1"
+}
+
+plan::epic::write() { # write <epic id> <payload>
+  local path
+  path="$(plan::epic::cache_path "$1")"
+  mkdir -p "$(dirname "$path")" || plan::helpers::die \
+    "cannot create $(dirname "$path")"
+  printf '%s\n' "$2" >"$path"
+  # The path on stdout and nothing else, so a caller that wanted a file gets the
+  # one fact it did not already have.
+  printf '%s\n' "$path"
 }

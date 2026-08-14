@@ -117,6 +117,13 @@ answers about all, which is why they coexist a letter apart —
 each verb's `--help` names the other. A bare `plan epic` lists the ids rather than falling back to the
 rollup, so a mistyped name is a signpost and not a different report that looks plausible.
 
+`--json` emits the same answer against `share/schema/plan-epic.schema.json`, and `--write` puts that
+payload under `$XDG_CACHE_HOME/plan-xp/<project>/` and prints its path, for a session that cannot be
+handed a pipe. Four properties keep that file a cache rather than a second store, each gated: it is
+rewritten on every call, read back by no verb, required by no check, and outside the project so no
+commit can carry it. The argument against the charter's no-go is
+[ADR-0028](../decisions/ADR-0028-a-derived-plan-may-be-cached-and-is-never-authoritative.md).
+
 The plan includes prerequisites that serve another epic or none, marked by what they serve. Filtering
 to members would produce a plan that cannot be executed, and this project's own record is the proof:
 `009` carries `epic: "001"` and is what `035` waits on.
