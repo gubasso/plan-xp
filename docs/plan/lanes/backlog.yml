@@ -1,7 +1,10 @@
 # yaml-language-server: $schema=../../../share/schema/plan-lane.schema.json
 #
-# What waits behind the ranked round: the environment report, and the views
-# that compose the dashboard once the toolkit and the record library exist.
+# What waits behind the ranked round: the environment report, the views that
+# compose the dashboard once the toolkit and the record library exist, and then
+# the two rounds that let two sessions capture at once — first the identity
+# that makes an id allocatable without asking, then the capture that lands
+# without waiting.
 lane: backlog
 stories:
 
@@ -60,3 +63,142 @@ stories:
     summary: "Composes the dashboard from the verbs that own its panels, so every number on it has exactly one implementation and the composite view computes nothing of its own."
     needs: ["009", "010", "011", "012"]
     epic: "002"
+
+  - id: "038"
+    slug: the-decisions-that-name-the-id
+    type: chore
+    points: 3
+    summary: "Records four decisions before the code that assumes them: why a counter is forbidden where allocation is concurrent, why an entry's id is its filename stem, why a heading still repeats it, and why the grammar widens before it narrows. Each carries the options it beat."
+    needs: []
+    epic: "037"
+    tags: [governance]
+
+  - id: "039"
+    slug: an-id-is-opaque-to-every-reader
+    type: story
+    points: 3
+    summary: "Stops every consumer parsing an id into parts — the story path is the stem, an epic is found by its file rather than a prefix split — and makes the rank writer refuse a lane file it cannot segment instead of silently writing back a header."
+    needs: ["031", "038"]
+    epic: "037"
+
+  - id: "040"
+    slug: the-schema-admits-a-named-id
+    type: story
+    points: 3
+    summary: "Widens the shipped lane schema to accept a name and four hex characters alongside the counter, makes the slug field optional, and teaches the linter the same grammar so the two halves of validation cannot disagree about what an id is."
+    needs: ["039"]
+    epic: "037"
+
+  - id: "041"
+    slug: the-record-takes-its-new-names
+    type: story
+    points: 2
+    summary: "Renames this project's own record and the worked example — every document, entry, artifact directory, and reference between them — and turns the one gate that names a single story into a shape, so a rename can never silently unselect it."
+    needs: ["040"]
+    epic: "037"
+
+  - id: "042"
+    slug: the-method-teaches-the-name
+    type: story
+    points: 2
+    summary: "Teaches an adopting project to mint an id with nothing but a shell, across the method document, the templates, and the reference pages, so an agent that never reads this repository still produces a name no parallel session can take."
+    needs: ["036", "040"]
+    epic: "037"
+
+  - id: "043"
+    slug: the-counter-is-gone
+    type: story
+    points: 2
+    summary: "Closes the migration window: the schema takes one id shape, the slug field is deleted rather than deprecated, and the linter's transitional branch goes with it, so a record written with a counter is a defect the gate names."
+    needs: ["041", "042"]
+    epic: "037"
+
+  - id: "044"
+    slug: plan-ids
+    type: story
+    points: 2
+    summary: "Adds the verb that answers which ids the record holds, one per line, so a completion, a script, or an agent asks the program instead of globbing two directories and parsing five lane files."
+    needs: ["039"]
+    epic: "037"
+
+  - id: "045"
+    slug: completion-offers-the-record-ids
+    type: story
+    points: 1
+    summary: "Completes an id from what the program says the record holds, so the promise the completion already makes about verbs holds for ids too, and a shell that cannot reach the record offers nothing rather than a guess."
+    needs: ["044"]
+    epic: "037"
+
+  - id: "047"
+    slug: the-capture-decisions-are-recorded
+    type: chore
+    points: 3
+    summary: "Records the three decisions the concurrent-capture work assumes: a capture is a lane delta rather than a copy, the drain orders by an instant the capture stated rather than by repository history, and the program mints the identity."
+    needs: []
+    epic: "046"
+    tags: [governance]
+
+  - id: "048"
+    slug: the-pending-fragment-has-a-schema
+    type: story
+    points: 3
+    summary: "Ships the pending schema and every gate it owes, so a capture has a shape a consumer validates before any verb reads one, and the worked example carries a fragment proving the state is gated rather than merely permitted."
+    needs: ["040", "047"]
+    epic: "046"
+
+  - id: "049"
+    slug: a-pending-capture-is-a-legal-record-state
+    type: story
+    points: 3
+    summary: "Teaches the record library and the linter that a pending fragment is a legal record state, so a story document waiting on a drain passes the gate while one that nothing claims still fails."
+    needs: ["031", "039", "048"]
+    epic: "046"
+
+  - id: "050"
+    slug: plan-new-mints-the-identity
+    type: story
+    points: 3
+    summary: "Ships the verb that writes the story document and the fragment together, minting the id from the title it was given, because a uid guards a collision only when no person picks it and a filename agrees only when no person types it."
+    needs: ["041", "049"]
+    epic: "046"
+
+  - id: "051"
+    slug: the-drain-reports-before-it-writes
+    type: story
+    points: 3
+    summary: "Ships the drain's read half: resolves the order from the instant each capture stated, reports every way the record moved underneath a waiting fragment, names where each entry would land, and writes nothing at all."
+    needs: ["050"]
+    epic: "046"
+
+  - id: "052"
+    slug: the-drain-lands-the-entries
+    type: story
+    points: 3
+    summary: "Makes the drain write: each resolved entry is appended to the lane it claimed and its fragment removed, all or nothing, under the four guarantees every verb that writes this record already gives."
+    needs: ["051"]
+    epic: "046"
+
+  - id: "053"
+    slug: the-method-teaches-concurrent-capture
+    type: story
+    points: 2
+    summary: "Teaches an adopting project's method document and a guide how two sessions capture at the same time and reconcile later, so the payload carries the workflow rather than the tooling assuming somebody read it here."
+    needs: ["052"]
+    epic: "046"
+
+  - id: "054"
+    slug: the-gate-survives-a-hook-that-never-fires
+    type: chore
+    points: 2
+    summary: "Moves this project's record gates to push time as well as commit time and states the rule where a contributor reads it, so a commit path that fires no hook still meets a gate before anything leaves the machine."
+    needs: []
+    epic: "046"
+    tags: [governance]
+
+  - id: "055"
+    slug: the-method-teaches-an-optional-companion
+    type: story
+    points: 3
+    summary: "Ships the optional companion: the decision that the program speaks git and never the operator's version control, the method document's section, and the guide carrying colocation, the hook hazard, and the session rules."
+    needs: ["053", "054"]
+    epic: "046"
