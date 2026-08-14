@@ -20,6 +20,7 @@ PLAN_MOVE_OUTCOME=""
 PLAN_MOVE_SUCCEEDED_BY=""
 PLAN_MOVE_CLOSED=""
 PLAN_MOVE_DRY_RUN=0
+PLAN_MOVE_NO_COMMIT=0
 
 plan::cmd::move() { # move <id> --to <lane> [flags] [<plan-dir>]
   local zone=""
@@ -48,6 +49,10 @@ plan::cmd::move() { # move <id> --to <lane> [flags] [<plan-dir>]
         ;;
       --dry-run)
         PLAN_MOVE_DRY_RUN=1
+        shift
+        ;;
+      --no-commit)
+        PLAN_MOVE_NO_COMMIT=1
         shift
         ;;
       --help)
@@ -84,6 +89,7 @@ plan::cmd::move::usage() {
   printf '  --succeeded-by  the entry that replaced this one; required by reshaped\n'
   printf '  --closed        the close date; defaults to today in UTC\n'
   printf '  --dry-run       report the same transition and write nothing\n'
+  printf '  --no-commit     write the record and leave the commit to the caller\n'
 }
 
 plan::move::reset() {
@@ -93,6 +99,7 @@ plan::move::reset() {
   PLAN_MOVE_SUCCEEDED_BY=""
   PLAN_MOVE_CLOSED=""
   PLAN_MOVE_DRY_RUN=0
+  PLAN_MOVE_NO_COMMIT=0
 }
 
 # Everything that can refuse the run, asked before anything is written. A refusal
@@ -125,6 +132,7 @@ plan::move::preflight() {
 
   plan::move::check_closing_flags
   plan::move::check_work_lane
+  plan::move::check_commit
 }
 
 plan::move::check_closing_flags() {
@@ -206,6 +214,8 @@ plan::move::perform() {
   # guarantees it carries are unchanged by being invoked from here.
   "$PLAN_XP_LIBEXEC_ROOT/plan-lint" --rank-fix "$PLAN_ZONE_DIR" >/dev/null 2>&1 || true
   plan::move::report "$rel/lanes" "ranking repaired"
+
+  plan::move::commit "$from"
 }
 
 plan::move::report() { # report <path> <what>
@@ -295,3 +305,101 @@ plan::move::drop_tmp() {
   PLAN_MOVE_TMP=""
 }
 trap plan::move::drop_tmp EXIT INT TERM
+
+# The commit is opt-in and its absence is not a default: without a `commit` block
+# the record is written, what was written is reported, and nothing is committed.
+# A project's history is the project's, and ADR-0025 carries the argument.
+PLAN_MOVE_COMMIT_TYPE=""
+PLAN_MOVE_COMMIT_SCOPE=""
+
+plan::move::commit_configured() {
+  local config="$PLAN_PROJECT_ROOT/$PLAN_RECORD_CONFIG_NAME"
+  PLAN_MOVE_COMMIT_TYPE="$(plan::record::config_value "$config" commit.type)"
+  PLAN_MOVE_COMMIT_SCOPE="$(plan::record::config_value "$config" commit.scope)"
+  [ -n "$PLAN_MOVE_COMMIT_TYPE" ] || [ -n "$PLAN_MOVE_COMMIT_SCOPE" ]
+}
+
+# Refused before the write, for the same reason every other check is: a record
+# written and then not committed is a state the caller did not ask for and has to
+# reason about afterwards.
+plan::move::check_commit() {
+  [ "$PLAN_MOVE_NO_COMMIT" -eq 0 ] || return 0
+  plan::move::commit_configured || return 0
+
+  # Both keys or neither. The schema says so too, and saying it here means a
+  # project without a schema runner still gets the refusal rather than a commit
+  # message with an empty scope.
+  [ -n "$PLAN_MOVE_COMMIT_TYPE" ] && [ -n "$PLAN_MOVE_COMMIT_SCOPE" ] \
+    || plan::helpers::die "move: the commit block needs both type and scope"
+
+  git -C "$PLAN_PROJECT_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+    || plan::helpers::die \
+      "move: a commit block is configured but $PLAN_PROJECT_ROOT is not a git work tree"
+
+  local git_dir
+  git_dir="$(git -C "$PLAN_PROJECT_ROOT" rev-parse --git-dir 2>/dev/null)"
+  local state
+  for state in MERGE_HEAD REBASE_HEAD CHERRY_PICK_HEAD; do
+    [ ! -e "$PLAN_PROJECT_ROOT/$git_dir/$state" ] || plan::helpers::die \
+      "move: a $state is in progress; finish it before moving an entry"
+  done
+
+  # Staged changes already sitting on the paths this transition will write would
+  # ride along in a commit whose message describes only the transition.
+  local path
+  for path in "$(plan::move::rel "lanes/${LANE_OF[$PLAN_MOVE_ID]}.yml")" \
+    "$(plan::move::rel "lanes/$PLAN_MOVE_TO.yml")" \
+    "$(plan::move::rel "journal/$PLAN_MOVE_ID.tsv")"; do
+    git -C "$PLAN_PROJECT_ROOT" diff --cached --quiet -- "$path" 2>/dev/null \
+      || plan::helpers::die \
+        "move: $path already has staged changes; commit or unstage them first"
+  done
+}
+
+plan::move::rel() { # rel <path under the zone>
+  printf '%s/%s\n' "${PLAN_ZONE_DIR#"$PLAN_PROJECT_ROOT/"}" "$1"
+}
+
+# One shape, fixed here rather than configured. A template would make every
+# adopting project's history a different format, and the greppable line naming
+# the id, the lanes, and the outcome is exactly what it would give up.
+plan::move::message() { # message <from lane>
+  local subject
+  if [ "$PLAN_MOVE_TO" = closed ]; then
+    subject="close $PLAN_MOVE_ID ${SLUG_OF[$PLAN_MOVE_ID]} as $PLAN_MOVE_OUTCOME"
+  else
+    subject="move $PLAN_MOVE_ID ${SLUG_OF[$PLAN_MOVE_ID]} from $1 to $PLAN_MOVE_TO"
+  fi
+  printf '%s(%s): %s\n' "$PLAN_MOVE_COMMIT_TYPE" "$PLAN_MOVE_COMMIT_SCOPE" "$subject"
+}
+
+plan::move::commit() { # commit <from lane>
+  [ "$PLAN_MOVE_NO_COMMIT" -eq 0 ] || return 0
+  plan::move::commit_configured || return 0
+
+  local -a paths=()
+  paths+=("$(plan::move::rel "lanes/$1.yml")")
+  paths+=("$(plan::move::rel "lanes/$PLAN_MOVE_TO.yml")")
+  paths+=("$(plan::move::rel "journal/$PLAN_MOVE_ID.tsv")")
+
+  # The paths this transition wrote, named explicitly, so what lands is that
+  # transition regardless of what else the index happens to hold.
+  git -C "$PLAN_PROJECT_ROOT" add -- "${paths[@]}" \
+    || plan::helpers::die "move: the record was written but git add failed"
+
+  # The project's own hooks run. No --no-verify: a generated message that passes
+  # only by skipping verification fails the first time a person writes one.
+  local message output
+  message="$(plan::move::message "$1")"
+  if output="$(git -C "$PLAN_PROJECT_ROOT" commit -m "$message" -- "${paths[@]}" 2>&1)"; then
+    plan::move::report "$message" "committed"
+  else
+    # git's own diagnostic reaches the caller. A hook that refused, an identity
+    # that is unset, and a signing key that failed are three different problems,
+    # and "the commit was refused" tells a reader which of them to look at only
+    # by making them run git again.
+    printf '%s\n' "$output" >&2
+    plan::helpers::die \
+      "move: the record was written but the commit was refused; the paths are staged"
+  fi
+}

@@ -142,6 +142,18 @@ record to judge.
 	no open question naming the entry; failing that is exit 1. Naming the
 	lane the entry already occupies is exit 2.
 
+	When _.plan-xp.yml_ carries a *commit* block, the transition is also
+	committed, from one of two fixed shapes:
+
+	```
+	<type>(<scope>): move <id> <slug> from <from> to <to>
+	<type>(<scope>): close <id> <slug> as <outcome>
+	```
+
+	The commit names the paths the move wrote and nothing else, and the
+	project's own hooks run. *--no-commit* writes the record and leaves the
+	commit to the caller. Without the block, nothing is committed.
+
 *version*
 	Print the version string on stdout and nothing else.
 

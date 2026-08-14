@@ -142,6 +142,11 @@ human decision is about the tool rather than about the flag it is reached by. Be
 destination is a usage error at exit 2 — nothing about the record is wrong — while an ineligible
 destination is a failed check at exit 1.
 
+When the project's config carries a `commit` block, `move` also commits the transition — one commit
+per event, from a fixed message shape naming the id, the slug, and the lanes or the outcome. The block
+is opt-in and its absence is not a default, and the project's own hooks run because there is no
+`--no-verify` to skip them.
+
 `plan help` names the unimplemented verbs under their own heading rather than staying silent about
 them. A reader who has seen the plan record will look for `plan board`, and silence reads as a
 broken install rather than as unbuilt work.

@@ -10,6 +10,23 @@
       "$ref": "#/$defs/relative_path",
       "description": "Path from the project root to this plan zone, relative and without a trailing slash. A project must keep documents somewhere; what that directory is called, how it is organised, and how deep the zone sits inside it are the project's own affair. A common value is docs/plan."
     },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "scope"],
+      "description": "Opt-in: present, `plan move` commits each transition it performs; absent, it writes the record and commits nothing. Both keys are required whenever the block exists and neither has a default, because a project's commit convention is the project's and a value guessed on its behalf is a value nobody wrote down.",
+      "properties": {
+        "type": {
+          "description": "The Conventional Commits type the generated message carries.",
+          "enum": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
+        },
+        "scope": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)?$",
+          "description": "The scope the generated message carries. Lowercase kebab-case, at most two levels."
+        }
+      }
+    },
     "iteration": {
       "type": "object",
       "additionalProperties": false,

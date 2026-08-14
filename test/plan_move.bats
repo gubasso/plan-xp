@@ -199,3 +199,168 @@ EOF
   assert_failure 2
   assert_output --partial '--to'
 }
+
+# --- the transition commit ---
+#
+# Opt-in, and its absence is not a default. Every case here either configures the
+# block or asserts what happens without it, because "commits nothing" is the
+# behaviour a project that never opts in depends on.
+
+git_zone() { # git_zone [<commit type> <scope>] -> <project root>
+  local root="$BATS_TEST_TMPDIR/repo"
+  mkdir -p "$root"
+  cp -R "$FIXTURE"/. "$root/"
+  [ "$#" -eq 0 ] || printf 'commit:\n  type: %s\n  scope: %s\n' "$1" "$2" >> "$root/.plan-xp.yml"
+  git -C "$root" init -q .
+  git -C "$root" config user.email 'test@example.invalid'
+  git -C "$root" config user.name 'Test'
+  git -C "$root" add -A
+  git -C "$root" commit -qm 'the record before any transition'
+  printf '%s\n' "$root"
+}
+
+@test "plan_move_commit::absent_block_commits_nothing" {
+  local root
+  root="$(git_zone)"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_success
+  # The record was written and reported.
+  assert_output --partial 'backlog -> todo'
+  refute_output --partial 'committed'
+
+  # And the history is untouched, which is what a project that never opts in
+  # is relying on.
+  assert_equal "$(git -C "$root" rev-list --count HEAD)" 1
+  run git -C "$root" status --porcelain
+  refute_output ''
+}
+
+@test "plan_move_commit::move_message_shape" {
+  local root
+  root="$(git_zone docs plan)"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_success
+
+  run git -C "$root" log -1 --pretty=%s
+  # Every token comes from the transition or the entry. No body and no trailer:
+  # a trailer restating the event would be a second store of the journal line.
+  assert_output 'docs(plan): move 013 oauth-hardening from backlog to todo'
+  run git -C "$root" log -1 --pretty=%b
+  assert_output ''
+}
+
+@test "plan_move_commit::close_message_shape" {
+  local root
+  root="$(git_zone chore planning)"
+
+  run "$PLAN" move 003 --to closed --outcome done "$root/docs/plan"
+  assert_success
+
+  run git -C "$root" log -1 --pretty=%s
+  assert_output 'chore(planning): close 003 supervised-child-runtime as done'
+}
+
+@test "plan_move_commit::carries_exactly_the_paths_it_wrote" {
+  local root
+  root="$(git_zone docs plan)"
+
+  # An unrelated edit, staged, that this transition did not write. It must not
+  # ride along in a commit whose message describes only the transition.
+  printf 'unrelated\n' > "$root/README.md"
+  git -C "$root" add README.md
+
+  "$PLAN" move 013 --to todo "$root/docs/plan" > /dev/null
+
+  run git -C "$root" show --name-only --pretty=format: HEAD
+  assert_output --partial 'docs/plan/lanes/backlog.yml'
+  assert_output --partial 'docs/plan/lanes/todo.yml'
+  assert_output --partial 'docs/plan/journal/013.tsv'
+  refute_output --partial 'README.md'
+}
+
+@test "plan_move_commit::refuses_staged_changes_on_a_path_it_will_write" {
+  local root before
+  root="$(git_zone docs plan)"
+
+  printf '\n# an edit nobody described\n' >> "$root/docs/plan/lanes/todo.yml"
+  git -C "$root" add docs/plan/lanes/todo.yml
+  before="$(git -C "$root" rev-parse HEAD)"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_failure
+  assert_output --partial 'already has staged changes'
+
+  # Refused before the write, so the record is untouched too.
+  assert_equal "$(git -C "$root" rev-parse HEAD)" "$before"
+  assert_file_not_exist "$root/docs/plan/journal/013.tsv"
+}
+
+@test "plan_move_commit::refuses_a_merge_in_progress" {
+  local root
+  root="$(git_zone docs plan)"
+  : > "$root/.git/MERGE_HEAD"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_failure
+  assert_output --partial 'MERGE_HEAD is in progress'
+  assert_file_not_exist "$root/docs/plan/journal/013.tsv"
+}
+
+@test "plan_move_commit::refuses_a_block_outside_a_work_tree" {
+  local root
+  root="$BATS_TEST_TMPDIR/notrepo"
+  mkdir -p "$root"
+  cp -R "$FIXTURE"/. "$root/"
+  printf 'commit:\n  type: docs\n  scope: plan\n' >> "$root/.plan-xp.yml"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_failure
+  assert_output --partial 'not a git work tree'
+  assert_file_not_exist "$root/docs/plan/journal/013.tsv"
+}
+
+@test "plan_move_commit::no_commit_writes_the_record_and_stops" {
+  local root
+  root="$(git_zone docs plan)"
+
+  run "$PLAN" move 013 --to todo --no-commit "$root/docs/plan"
+  assert_success
+  refute_output --partial 'committed'
+  assert_equal "$(git -C "$root" rev-list --count HEAD)" 1
+  # The record did change; only the commit was skipped.
+  assert_file_exist "$root/docs/plan/journal/013.tsv"
+}
+
+@test "plan_move_commit::the_projects_own_hooks_run" {
+  local root
+  root="$(git_zone docs plan)"
+
+  # A hook that refuses everything. There is no --no-verify, so this must stop
+  # the commit — a generated message that passes only by skipping verification
+  # is one that fails the first time a person writes it by hand.
+  mkdir -p "$root/.git/hooks"
+  printf '#!/bin/sh\nexit 1\n' > "$root/.git/hooks/pre-commit"
+  chmod +x "$root/.git/hooks/pre-commit"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_failure
+  assert_output --partial 'the commit was refused'
+  assert_equal "$(git -C "$root" rev-list --count HEAD)" 1
+}
+
+@test "plan_move_commit::a_half_configured_block_is_refused" {
+  local root
+  root="$BATS_TEST_TMPDIR/half"
+  mkdir -p "$root"
+  cp -R "$FIXTURE"/. "$root/"
+  printf 'commit:\n  type: docs\n' >> "$root/.plan-xp.yml"
+
+  run "$PLAN" move 013 --to todo "$root/docs/plan"
+  assert_failure
+  assert_output --partial 'needs both type and scope'
+  # The schema says the same thing; saying it here means a project without a
+  # schema runner is refused rather than given a message with an empty scope.
+  assert_file_not_exist "$root/docs/plan/journal/013.tsv"
+}

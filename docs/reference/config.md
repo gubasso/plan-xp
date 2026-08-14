@@ -1,13 +1,13 @@
 # Config
 
-`.plan-xp.yml` at the project root carries what a tool needs and the record cannot supply. Every key
-is required and none has a default.
+`.plan-xp.yml` at the project root carries what a tool needs and the record cannot supply. Every
+required key is required outright and none has a default.
 
 The file is validated by
 [`share/schema/plan-config.schema.json`](../../share/schema/plan-config.schema.json), which sets
 `additionalProperties: false` at both levels: an unknown key is a typo, not an extension point.
 
-## The three keys
+## The three required keys
 
 | Key                     | Type                | Relative to      | What it states                       |
 | ----------------------- | ------------------- | ---------------- | ------------------------------------ |
@@ -25,6 +25,24 @@ iteration:
 A project whose documentation directory is `_docs` writes `plan_dir: _docs/plan`. A project that
 nests the zone deeper writes `plan_dir: docs/work/plan`. Both are ordinary, and neither is more
 correct than the other.
+
+## The optional commit block
+
+One block is optional, and its absence is not a default:
+
+```yaml
+commit:
+  type: docs
+  scope: plan
+```
+
+Present, `plan move` commits each transition it performs. Absent, `move` writes the record, reports
+what it wrote, and commits nothing — which is also what `--no-commit` does for a project that has the
+block. Both keys are required whenever the block exists, because a message with an empty scope is not
+a convention anybody chose.
+
+The reasoning, and why the message shape is fixed rather than configurable, is
+[ADR-0025](../decisions/ADR-0025-a-transition-commit-is-generated-and-opt-in.md).
 
 ## Why there is no default
 
